@@ -138,7 +138,7 @@ void main() {
 
   test('the registry has the source types', () {
     expect(sharedRegistry(), isNotNull);
-    expect(MapLibreRegistry.isBuilt, isTrue);
+    expect(PlatformSourceTypes.isBuilt, isTrue);
     expect(
       () => MapLibreRegistry.addSourceType(
         SourceType.raster(name: 'late', fetchTile: (_) => const .empty()),
@@ -278,7 +278,7 @@ void main() {
     }
   });
 
-  test('a cancelled request is marked and dropped', () async {
+  test('a cancelled request is marked', () async {
     release = Completer<void>();
     final (renderer, style) = await create({
       'type': 'test-points',
@@ -302,5 +302,38 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     release.complete();
+  });
+
+  // The cancel info names no map, so a cancel on map A also marks the
+  // request of map B; its answer must still reach map B.
+  test('a cancel on one map keeps the tile of another map', () async {
+    release = Completer<void>();
+    requests.remove('points');
+    final (rendererA, styleA) = await create({
+      'type': 'test-points',
+      'slow': true,
+    });
+    final (rendererB, _) = await create({'type': 'test-points', 'slow': true});
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while ((requests['points'] ?? []).where((r) => !r.isCancelled).length < 2) {
+      if (DateTime.now().isAfter(deadline)) fail('No requests');
+      rendererA.demandFrame();
+      rendererB.demandFrame();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    final pending = requests['points']!.where((r) => !r.isCancelled).toList();
+    await styleA.layers.remove('circles');
+    await styleA.sources.remove('points');
+    while (!pending.any((r) => r.isCancelled)) {
+      if (DateTime.now().isAfter(deadline)) fail('Never cancelled');
+      rendererA.demandFrame();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    release.complete();
+    final features = await centerFeatures(
+      rendererB,
+      until: (f) => f.isNotEmpty,
+    );
+    expect(features, isNotEmpty);
   });
 }

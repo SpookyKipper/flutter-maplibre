@@ -26,7 +26,9 @@ a tile of a lower zoom level.
 
 Source types belong to every map of the app. Add them with
 `MapLibreRegistry.addSourceType` before the first map starts, for example in
-`main`; adding one later throws a `StateError`.
+`main`; adding one later throws a `StateError`. It throws an `ArgumentError`
+for a source type that the map can't take: zoom levels go from 0 to 32, and
+`tileSize` is a power of two from 1 to 8192.
 
 ```dart
 void main() {
@@ -43,11 +45,11 @@ TileResponse _gridTile(TileRequest request) {
     .feature(
       Feature(
         geometry: LineString.from([
-          [box.west, box.south],
-          [box.east, box.south],
-          [box.east, box.north],
-          [box.west, box.north],
-          [box.west, box.south],
+          Geographic(lon: box.west, lat: box.south),
+          Geographic(lon: box.east, lat: box.south),
+          Geographic(lon: box.east, lat: box.north),
+          Geographic(lon: box.west, lat: box.north),
+          Geographic(lon: box.west, lat: box.south),
         ]),
         properties: {
           'label': '${request.tile.z}/${request.tile.x}/${request.tile.y}',
@@ -61,8 +63,11 @@ TileResponse _gridTile(TileRequest request) {
 `fetchTile` may be asynchronous. An error that it throws fails the tile, and
 the map logs it to [`MapLibreLog`](../debugging.md). A request has the id of
 the source, its JSON in the style (`options`), the tile coordinates and the
-area that the tile covers (`bounds`). `isCancelled` turns true when the map no
-longer needs the tile, so a slow provider can stop early.
+area that the tile covers (`bounds`). `isCancelled` turns true when the map
+may no longer need the tile, so a slow provider can stop early. It is a hint:
+a map that cancels a tile also marks the same tile of a source with the same
+id on another map, so the answer still goes to the maps, and a map that no
+longer needs the tile ignores it.
 
 Every tile goes through the UI isolate, so keep `fetchTile` quick, or move
 heavy work, such as decoding a large file, to another isolate.

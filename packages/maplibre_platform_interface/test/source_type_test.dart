@@ -6,7 +6,7 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 import 'shared/recording_style_backend.dart';
 
 void main() {
-  tearDown(MapLibreRegistry.reset);
+  tearDown(PlatformSourceTypes.reset);
 
   TileRequest request({Map<String, Object?> options = const {}}) => TileRequest(
     sourceId: 's',
@@ -23,9 +23,9 @@ void main() {
       final b = SourceType.raster(name: 'b', fetchTile: (_) => const .empty());
       MapLibreRegistry.addSourceType(a);
       MapLibreRegistry.addSourceType(b);
-      expect(MapLibreRegistry.sourceTypes, [a, b]);
-      expect(MapLibreRegistry.sourceType('b'), b);
-      expect(MapLibreRegistry.sourceType('c'), isNull);
+      expect(PlatformSourceTypes.sourceTypes, [a, b]);
+      expect(PlatformSourceTypes.sourceType('b'), b);
+      expect(PlatformSourceTypes.sourceType('c'), isNull);
     });
 
     test('rejects empty, spec and taken names', () {
@@ -44,6 +44,36 @@ void main() {
         () => MapLibreRegistry.addSourceType(type('geojson')),
         throwsArgumentError,
       );
+    });
+
+    test('rejects what the map rejects', () {
+      SourceType type({
+        int minZoom = 0,
+        int maxZoom = 22,
+        int tileSize = 512,
+      }) => SourceType.raster(
+        name: 'r',
+        fetchTile: (_) => const .empty(),
+        minZoom: minZoom,
+        maxZoom: maxZoom,
+        tileSize: tileSize,
+      );
+      for (final bad in [
+        type(tileSize: 300),
+        type(tileSize: 0),
+        type(tileSize: 16384),
+        type(minZoom: -1),
+        type(maxZoom: 33),
+        type(minZoom: 10, maxZoom: 5),
+      ]) {
+        expect(() => MapLibreRegistry.addSourceType(bad), throwsArgumentError);
+      }
+      expect(PlatformSourceTypes.sourceTypes, isEmpty);
+      MapLibreRegistry.addSourceType(
+        type(minZoom: 32, maxZoom: 32, tileSize: 8192),
+      );
+      PlatformSourceTypes.reset();
+      MapLibreRegistry.addSourceType(type(tileSize: 1, maxZoom: 0));
     });
 
     test('rejects a custom elevation encoding', () {
@@ -70,8 +100,8 @@ void main() {
         fetchTile: (_) => const .empty(),
       );
       MapLibreRegistry.addSourceType(a);
-      expect(MapLibreRegistry.build(), [a]);
-      expect(MapLibreRegistry.isBuilt, isTrue);
+      expect(PlatformSourceTypes.build(), [a]);
+      expect(PlatformSourceTypes.isBuilt, isTrue);
       expect(
         () => MapLibreRegistry.addSourceType(
           SourceType.geometry(name: 'b', fetchTile: (_) => const .empty()),
@@ -87,7 +117,10 @@ void main() {
         name: 'a',
         fetchTile: (request) async => .mvt(Uint8List(0)),
       );
-      expect(await type.loadTile(request()), isA<TileResponseMvt>());
+      expect(
+        await PlatformSourceTypes.loadTile(type, request()),
+        isA<TileResponseMvt>(),
+      );
     });
 
     test('rejects an answer of another kind', () async {
@@ -95,17 +128,26 @@ void main() {
         name: 'a',
         fetchTile: (_) => .image(Uint8List(1)),
       );
-      await expectLater(geometry.loadTile(request()), throwsArgumentError);
+      await expectLater(
+        PlatformSourceTypes.loadTile(geometry, request()),
+        throwsArgumentError,
+      );
       final raster = SourceType.raster(
         name: 'b',
         fetchTile: (_) => const .geoJson(.json({})),
       );
-      await expectLater(raster.loadTile(request()), throwsArgumentError);
+      await expectLater(
+        PlatformSourceTypes.loadTile(raster, request()),
+        throwsArgumentError,
+      );
       final dem = SourceType.rasterDem(
         name: 'c',
         fetchTile: (_) => .image(Uint8List(1)),
       );
-      expect(await dem.loadTile(request()), isA<TileResponseImage>());
+      expect(
+        await PlatformSourceTypes.loadTile(dem, request()),
+        isA<TileResponseImage>(),
+      );
     });
 
     test('takes empty and missing tiles of every kind', () async {
@@ -114,7 +156,7 @@ void main() {
         TileResponse.missing(),
       ]) {
         final raster = SourceType.raster(name: 'r', fetchTile: (_) => response);
-        expect(await raster.loadTile(request()), response);
+        expect(await PlatformSourceTypes.loadTile(raster, request()), response);
       }
     });
 
@@ -123,7 +165,10 @@ void main() {
         name: 'a',
         fetchTile: (_) => throw StateError('no data'),
       );
-      await expectLater(type.loadTile(request()), throwsStateError);
+      await expectLater(
+        PlatformSourceTypes.loadTile(type, request()),
+        throwsStateError,
+      );
     });
   });
 

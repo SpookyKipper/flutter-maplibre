@@ -187,7 +187,22 @@
   `StyleSources.invalidateTiles` with a `SourceTileSelection`
   (`MapHandle.invalidateSourceTiles`). A `PluginSource` keeps the rest of
   its source JSON in `options`, which each `TileRequest` carries, so one
-  type serves sources with different settings. `SourceType.loadTile`
-  checks in Dart that the answer fits the kind, for a clear error; the
-  failure goes to the map as a tile error, which the map logs. A cancelled
-  request is marked (`TileRequest.isCancelled`) and its answer dropped.
+  type serves sources with different settings. `addSourceType` checks
+  what mln-rs rejects (zooms, `int` like the source JSON, from 0 to 32 with
+  the minimum not above the maximum; `tileSize` a power of two from 1 to
+  8192) with an `ArgumentError`, so the mistake shows at the call in
+  `main` and not at every map; a registry build that fails anyway throws
+  the same error at every later map without building again.
+  `PlatformSourceTypes.loadTile` checks in Dart that the answer fits the
+  kind, for a clear error; the failure goes to the map as a tile error,
+  which the map logs. `TileRequest.isCancelled` is only a hint and a
+  cancelled request is still answered, because a cancel names no map
+  ([ffi-gaps.md](ffi-gaps.md)); a map ignores an answer to a request it
+  cancelled.
+- **What only platforms need of the registry (`build`, `isBuilt`, the
+  source types, `loadTile`, marking a request cancelled) is on
+  `PlatformSourceTypes`, which `maplibre` doesn't export, so the app API
+  is `MapLibreRegistry.addSourceType` alone.** `@internal` would warn in
+  `maplibre_native`, a different package, and the class shares the
+  private state of `MapLibreRegistry` and `TileRequest` as parts of the
+  source library.

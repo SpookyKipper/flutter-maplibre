@@ -138,12 +138,11 @@ final class MapRenderer {
     final viewType = 'maplibre-native-ffi-${_nextViewId++}';
     ui_web.platformViewRegistry.registerViewFactory(viewType, (_) => canvas);
     try {
+      // `mln` is this binding on web; the casts only satisfy the analyzer,
+      // which resolves `mln` to the `dart:ffi` binding.
       runtime = createRuntime(
-        // `mln` is this binding on web; the cast only satisfies the analyzer.
         options: RuntimeOptions(registry: sharedRegistry() as RegistryHandle?),
       );
-      // `mln` is this binding on web; the cast only satisfies the analyzer,
-      // which resolves `mln` to the `dart:ffi` binding.
       await useNetworkSettings(runtime as mln.RuntimeHandle);
       await runtime.setEventHandler(
         handler: RuntimeEventHandler(

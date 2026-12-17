@@ -37,10 +37,14 @@ TileResponse _cell(TileRequest request) {
   );
 }
 
+/// Whether [runTests] added the source type.
+var _added = false;
+
 void runTests() {
   // The registry is built by the first map of the app, so the source type
   // is added before any test runs.
-  if (MapLibreRegistry.sourceType('test-cells') == null) {
+  if (!_added) {
+    _added = true;
     MapLibreRegistry.addSourceType(
       const SourceType.geometry(name: 'test-cells', fetchTile: _cell),
     );

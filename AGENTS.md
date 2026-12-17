@@ -40,7 +40,10 @@ together, with diagrams.
     `annotation_drag.dart`, and the pure `annotation_placement.dart`.
   - `lib/src/style/`: `style_owner.dart`, `expressions/`, `layers/` (with
     `style_layers.g.dart`, generated from the style spec), `sources/` (with
-    `FeatureRef` and the feature state of `style_sources.dart`),
+    `FeatureRef` and the feature state of `style_sources.dart`;
+    `source_registry.dart` with `MapLibreRegistry`, the source types of
+    every map, and `PlatformSourceTypes`, its platform side; `SourceType`
+    and `PluginSource` in `source_type.dart`),
     `style_state.dart` (global state, and the mixin of the light, sky,
     terrain, global state and transition), the light `style_light.g.dart`
     and the sky `style_sky.g.dart` (generated, on the base class of
@@ -51,8 +54,6 @@ together, with diagrams.
     `map_plugin_registry.dart`, and `inherited_model.dart` behind
     `MapController.of`, `CameraPosition.of` and `MapOptions.of`.
   - `lib/src/network.dart`: `MapLibreNetwork`.
-  - `lib/src/registry.dart`: `MapLibreRegistry`, the source types of every
-    map (`SourceType` and `PluginSource` are in `style/sources/source_type.dart`).
   - `lib/src/logging.dart`: `MapLibreLog`, the map log.
 - `packages/maplibre_geolocator`: adapter from `geolocator` positions to
   `UserLocationLayer`.

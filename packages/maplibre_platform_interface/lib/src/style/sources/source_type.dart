@@ -51,8 +51,8 @@ sealed class SourceType {
   const factory SourceType.geometry({
     required String name,
     required TileProvider fetchTile,
-    double minZoom,
-    double maxZoom,
+    int minZoom,
+    int maxZoom,
     int tileSize,
     TileScheme scheme,
     GeoBox? bounds,
@@ -68,8 +68,8 @@ sealed class SourceType {
   const factory SourceType.raster({
     required String name,
     required TileProvider fetchTile,
-    double minZoom,
-    double maxZoom,
+    int minZoom,
+    int maxZoom,
     int tileSize,
     TileScheme scheme,
     GeoBox? bounds,
@@ -83,8 +83,8 @@ sealed class SourceType {
   const factory SourceType.rasterDem({
     required String name,
     required TileProvider fetchTile,
-    double minZoom,
-    double maxZoom,
+    int minZoom,
+    int maxZoom,
     int tileSize,
     TileScheme scheme,
     GeoBox? bounds,
@@ -99,19 +99,21 @@ sealed class SourceType {
   /// Answers the tile requests of the sources of this type.
   final TileProvider fetchTile;
 
-  /// The lowest zoom level with tiles, unless a source sets `minzoom`.
+  /// The lowest zoom level with tiles, from 0 to 32, unless a source sets
+  /// `minzoom`.
   ///
   /// Defaults to 0.
-  final double minZoom;
+  final int minZoom;
 
-  /// The highest zoom level with tiles, unless a source sets `maxzoom`. The
-  /// map scales the tiles of this zoom level beyond it.
+  /// The highest zoom level with tiles, from [minZoom] to 32, unless a
+  /// source sets `maxzoom`. The map scales the tiles of this zoom level
+  /// beyond it.
   ///
   /// Defaults to 22.
-  final double maxZoom;
+  final int maxZoom;
 
-  /// The size of a tile in pixels, a power of two, unless a source sets
-  /// `tileSize`.
+  /// The size of a tile in pixels, a power of two from 1 to 8192, unless a
+  /// source sets `tileSize`.
   ///
   /// Defaults to 512.
   final int tileSize;
@@ -127,28 +129,6 @@ sealed class SourceType {
 
   /// The attribution of the sources, unless a source sets `attribution`.
   final String? attribution;
-
-  /// Runs [fetchTile] for [request] and checks that its answer fits this
-  /// kind of source type. Platforms call it.
-  ///
-  /// Throws what [fetchTile] throws, and an [ArgumentError] for an answer
-  /// that this kind of source can't show, such as an image for a geometry
-  /// source.
-  Future<TileResponse> loadTile(TileRequest request) async {
-    final response = await fetchTile(request);
-    final fits = switch (response) {
-      TileResponseEmpty() || TileResponseMissing() => true,
-      TileResponseImage() => this is! GeometrySourceType,
-      _ => this is GeometrySourceType,
-    };
-    if (!fits) {
-      throw ArgumentError(
-        'The source type "$name" answered with a ${response.runtimeType}, '
-        "which its kind of source can't show",
-      );
-    }
-    return response;
-  }
 }
 
 /// A [SourceType] of geometry tiles, see [SourceType.geometry].
@@ -323,15 +303,14 @@ final class TileRequest {
   /// The area that the tile covers.
   GeoBox get bounds => tile.bounds(scheme: scheme);
 
-  /// Whether the map no longer needs the tile, for example because the
-  /// camera moved away. A [TileProvider] can check it to stop early; its
-  /// answer is dropped anyway.
+  /// Whether the tile may no longer be needed, for example because the
+  /// camera moved away. A [TileProvider] can check it to stop early, but it
+  /// is only a hint: the map names the cancelled tile by its source id, so a
+  /// cancel on one map also marks the same tile of a source with the same
+  /// id on another map. An answer to a cancelled request still goes to the
+  /// map, which ignores it if it no longer needs the tile.
   bool get isCancelled => _cancelled;
   var _cancelled = false;
-
-  /// Marks the request as no longer needed. Platforms call it when the map
-  /// cancels the tile.
-  void markCancelled() => _cancelled = true;
 
   @override
   String toString() => 'TileRequest($sourceId, ${tile.z}/${tile.x}/${tile.y})';

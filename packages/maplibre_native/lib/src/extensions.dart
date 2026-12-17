@@ -915,8 +915,8 @@ extension SourceTypeExt on SourceType {
   /// The options of this source type in the C API.
   mln.PluginSourceTypeOptions toMln() => mln.PluginSourceTypeOptions(
     name: name,
-    minZoom: minZoom,
-    maxZoom: maxZoom,
+    minZoom: minZoom.toDouble(),
+    maxZoom: maxZoom.toDouble(),
     tileSize: tileSize,
     scheme: scheme.toMln(),
     bounds: bounds?.toMln(),

@@ -17,6 +17,7 @@ part 'image_source.dart';
 part 'style_sources.dart';
 part 'feature_ref.dart';
 part 'source_type.dart';
+part 'source_registry.dart';
 
 /// The base Source class that can't be used directly.
 ///
@@ -42,7 +43,8 @@ interface class Source {
           url: json['url'] as String? ?? '',
           coordinates: LngLatQuad._fromJson(json['coordinates']),
         ),
-        final String type when MapLibreRegistry.sourceType(type) != null =>
+        final String type
+            when MapLibreRegistry._sourceTypes.containsKey(type) =>
           PluginSource(id: id, type: type, options: {...json}..remove('type')),
         _ => Source(id: id),
       };
