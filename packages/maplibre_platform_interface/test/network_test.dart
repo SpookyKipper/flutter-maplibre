@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
@@ -77,6 +79,7 @@ void main() {
       MapLibreNetwork.offline = true;
       expect(changes, 2);
       final provider = ResourceProvider(
+        routes: const [ResourceRoute()],
         callback: (request) => const .passThrough(),
       );
       MapLibreNetwork.resourceProvider = provider;
@@ -165,6 +168,7 @@ void main() {
       addTearDown(() => FlutterError.onError = onError);
 
       final provider = ResourceProvider(
+        routes: const [ResourceRoute()],
         callback: (request) => throw StateError('no ${request.url}'),
       );
       expect(
@@ -182,12 +186,43 @@ void main() {
       final request = ResourceRequest(
         url: 'app://s',
         kind: .style,
-        cancelled: () => cancelled,
+        isCancelled: () => cancelled,
       );
       expect(request.isCancelled, isFalse);
       cancelled = true;
       expect(request.isCancelled, isTrue);
       expect(ResourceRequest(url: 'a', kind: .tile).isCancelled, isFalse);
+    });
+
+    test('a request asks once for the future of its cancellation', () async {
+      var asked = 0;
+      final cancel = Completer<void>();
+      final request = ResourceRequest(
+        url: 'app://s',
+        kind: .style,
+        whenCancelled: () {
+          asked++;
+          return cancel.future;
+        },
+      );
+      expect(asked, 0);
+      var cancelled = false;
+      unawaited(request.cancelled.then((_) => cancelled = true));
+      unawaited(request.cancelled);
+      expect(asked, 1);
+      await Future<void>.delayed(Duration.zero);
+      expect(cancelled, isFalse);
+      cancel.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(cancelled, isTrue);
+    });
+
+    test('a range counts both ends', () {
+      const range = ResourceRange(start: 0, end: 16383);
+      expect(range.length, 16384);
+      expect(range, const ResourceRange(start: 0, end: 16383));
+      expect(range, isNot(const ResourceRange(start: 1, end: 16383)));
+      expect(ResourceRequest(url: 'a', kind: .tile, range: range).range, range);
     });
 
     test('routes are unmodifiable', () {

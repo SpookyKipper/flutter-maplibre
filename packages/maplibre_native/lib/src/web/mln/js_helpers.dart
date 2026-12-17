@@ -59,6 +59,10 @@ JSFunction _encodeResourceProviderCallback(ResourceProviderCallback callback) =>
       ResourceRequestHandle.fromJs(handle),
     )).toJS;
 
+JSFunction _encodeResourceRequestCancelCallback(
+  ResourceRequestCancelCallback callback,
+) => (() => callback()).toJS;
+
 /// Decodes the `CommandCompletion` of a map command.
 CommandCompletion decodeCommandCompletion(JSAny? value) {
   if (value.isUndefinedOrNull) {

@@ -45,11 +45,24 @@ void main() {
         ResourceRequestInfo(
           requestedUrl: 'app://tiles/1/2/3.pbf',
           kind: ResourceKind.tile,
+          usage: ResourceUsage.offline,
+          range: const ResourceRange(end: 16383),
         ),
       ),
       JSObject(),
     );
     expect(requests.single.requestedUrl, 'app://tiles/1/2/3.pbf');
     expect(requests.single.kind, ResourceKind.tile);
+    expect(requests.single.usage, ResourceUsage.offline);
+    expect(requests.single.range, const ResourceRange(end: 16383));
+  });
+
+  test('a cancel handler calls the Dart callback', () {
+    var cancelled = 0;
+    final handler = encodeResourceRequestCancelHandler(
+      ResourceRequestCancelHandler(callback: () => cancelled++),
+    );
+    (handler['callback']! as JSFunction).callAsFunction();
+    expect(cancelled, 1);
   });
 }

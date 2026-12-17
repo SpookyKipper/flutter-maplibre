@@ -61,7 +61,8 @@ example tiles from a database or the app bundle, decrypted or generated
 tiles, or a style and its glyphs and sprites that ship with the app. Its
 routes say which requests it serves: the ones whose URL starts with a
 prefix, optionally only of some kinds. Requests that no route matches load
-as usual and never wait for Dart.
+as usual and never wait for Dart. `[ResourceRoute()]` serves every request,
+but then each tile of every map waits for Dart.
 
 ```dart
 MapLibreNetwork.resourceProvider = ResourceProvider(
@@ -88,11 +89,24 @@ callback answers with one of:
 | `.error(message)`       | Loading failed. The map logs the message.                      |
 | `.passThrough()`        | Load the request as usual, as if no route matched it.          |
 
-The callback may be asynchronous, and the request waits for it. The map
-asks it each time it loads a resource, without caching the answer. If the map
-no longer needs a resource, such as a tile that left the view, its answer is
-dropped; check `request.isCancelled` to skip slow work. If the callback
-throws, the error goes to `FlutterError.onError` and the request fails.
+The callback may be asynchronous, and the request waits for it. A map asks
+it each time it loads a resource, without caching the answer, and an
+[offline region](offline.md) download keeps what it answers, so the region
+loads without the provider. If the map no longer needs a resource, such as a
+tile that left the view, its answer is dropped: check `request.isCancelled`,
+or wait for `request.cancelled`, to stop slow work. If the callback throws,
+the error goes to `FlutterError.onError` and the request fails.
+
+A request with a `range`, such as one of a `pmtiles://` source for a part of
+the archive, wants only those bytes, from `range.start` to `range.end`,
+both included. The range may reach past the end of the resource:
+
+```dart
+final range = request.range;
+if (range == null) return .bytes(archive);
+final end = math.min(range.end + 1, archive.length);
+return .bytes(Uint8List.sublistView(archive, math.min(range.start, end), end));
+```
 
 The provider sees the URL as the style names it, before the request
 transform, which changes only the requests that the provider passes through.

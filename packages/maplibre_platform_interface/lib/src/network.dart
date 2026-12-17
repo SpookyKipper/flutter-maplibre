@@ -118,15 +118,19 @@ class ResourceProvider {
   /// Serves the requests that [routes] match with [callback].
   ResourceProvider({
     required this.callback,
-    List<ResourceRoute> routes = const [],
+    required List<ResourceRoute> routes,
   }) : routes = List.unmodifiable(routes);
 
   /// Answers each request that [routes] match.
   final ResourceProviderCallback callback;
 
-  /// The requests that the provider serves. Without routes, it serves every
-  /// request, and every request waits for Dart. Requests that no route
-  /// matches load as usual and never reach Dart.
+  /// The requests that the provider serves. Requests that no route matches
+  /// load as usual and never reach Dart, and without routes the provider
+  /// serves none.
+  ///
+  /// `[ResourceRoute()]` serves every request. Each request of every map,
+  /// such as each tile, then waits for Dart, so prefer routes that match
+  /// only the requests that the provider serves.
   final List<ResourceRoute> routes;
 }
 
@@ -161,13 +165,50 @@ class ResourceRoute {
   String toString() => 'ResourceRoute(urlPrefix: $urlPrefix, kinds: $kinds)';
 }
 
+/// The bytes from [start] to [end] of a resource, both included, that a
+/// [ResourceRequest] asks for.
+///
+/// {@category Network}
+@immutable
+class ResourceRange {
+  /// The bytes from [start] to [end], both included.
+  const ResourceRange({required this.start, required this.end});
+
+  /// The offset of the first byte.
+  final int start;
+
+  /// The offset of the last byte.
+  final int end;
+
+  /// The number of bytes from [start] to [end].
+  int get length => end - start + 1;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ResourceRange && start == other.start && end == other.end;
+
+  @override
+  int get hashCode => Object.hash(start, end);
+
+  @override
+  String toString() => 'ResourceRange($start-$end)';
+}
+
 /// A request that a [ResourceProvider] serves.
 ///
 /// {@category Network}
 class ResourceRequest {
-  /// Creates a request for [url] of [kind], whose [isCancelled] calls
-  /// `cancelled`.
-  ResourceRequest({required this.url, required this.kind, this._cancelled});
+  /// Creates a request for [url] of [kind]. Its [isCancelled] calls
+  /// `isCancelled`, and its [cancelled] completes with the future that
+  /// `whenCancelled` returns, which it asks for once, the first time.
+  ResourceRequest({
+    required this.url,
+    required this.kind,
+    this.range,
+    this._isCancelled,
+    this._whenCancelled,
+  });
 
   /// The URL that the style, the source or the [OfflineManager] asks for,
   /// before any [MapLibreNetwork.requestTransform].
@@ -176,15 +217,30 @@ class ResourceRequest {
   /// What the map loads.
   final MapResourceKind kind;
 
-  final bool Function()? _cancelled;
+  /// The only bytes of the resource that the request wants, or null for
+  /// the whole resource. A ranged request expects
+  /// [ResourceResponse.bytes] with exactly these bytes, such as the
+  /// requests of a `pmtiles://` source for parts of the archive.
+  final ResourceRange? range;
+
+  final bool Function()? _isCancelled;
+  final Future<void> Function()? _whenCancelled;
 
   /// Whether the map no longer needs the resource, such as a tile that left
   /// the view. The answer to a cancelled request is dropped, so a provider
   /// can check this to skip slow work.
-  bool get isCancelled => _cancelled?.call() ?? false;
+  bool get isCancelled => _isCancelled?.call() ?? false;
+
+  /// Completes once the map no longer needs the resource, such as a tile
+  /// that left the view, so that a provider can stop slow work, like an
+  /// HTTP request. It never completes for a request that isn't cancelled.
+  late final Future<void> cancelled =
+      _whenCancelled?.call() ?? Completer<void>().future;
 
   @override
-  String toString() => 'ResourceRequest(url: $url, kind: $kind)';
+  String toString() =>
+      'ResourceRequest(url: $url, kind: $kind'
+      '${range == null ? '' : ', range: $range'})';
 }
 
 /// The answer of a [ResourceProvider] to a request.
@@ -194,7 +250,8 @@ class ResourceRequest {
 sealed class ResourceResponse {
   const ResourceResponse._();
 
-  /// The resource is [data].
+  /// The resource is [data]. For a request with a [ResourceRequest.range],
+  /// [data] holds only the bytes of the range.
   const factory ResourceResponse.bytes(Uint8List data) = ResourceResponseBytes;
 
   /// The resource exists and is empty, such as a tile without data.

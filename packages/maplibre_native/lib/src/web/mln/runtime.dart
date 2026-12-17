@@ -178,6 +178,15 @@ final class ResourceRequestHandle {
   /// Whether the library cancelled the request.
   bool isCancelled() => (_call(js, 'isCancelled', [])! as JSBoolean).toDart;
 
+  /// Calls [handler] when the library cancels the request, or returns true
+  /// without calling it if the library cancelled it already.
+  bool setCancelCallback(ResourceRequestCancelHandler handler) =>
+      (_call(js, 'setCancelCallback', [
+                encodeResourceRequestCancelHandler(handler),
+              ])!
+              as JSBoolean)
+          .toDart;
+
   /// Disposes of the request, which fails it without an answer.
   void dispose() => _call(js, 'dispose', []);
 }

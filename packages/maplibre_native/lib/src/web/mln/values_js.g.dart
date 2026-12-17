@@ -3049,7 +3049,7 @@ ResourceRange decodeResourceRange(JSAny? a) {
 }
 
 JSObject encodeResourceRequestCancelHandler(ResourceRequestCancelHandler v) =>
-    _object({});
+    _object({'callback': _encodeResourceRequestCancelCallback(v.callback)});
 
 JSObject encodeResourceRequestInfo(ResourceRequestInfo v) => _object({
   'requestedUrl': v.requestedUrl.toJS,

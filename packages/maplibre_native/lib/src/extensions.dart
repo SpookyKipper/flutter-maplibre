@@ -795,16 +795,19 @@ extension MapResourceKindExt on MapResourceKind {
 
 /// Converts the answer of a resource provider to the C API.
 extension ResourceResponseExt on ResourceResponse {
-  /// The response of the C API. The library asks the provider each time it
-  /// loads a resource, so it stores no copy.
-  mln.ResourceResponse toMln() => switch (this) {
+  /// The response of the C API.
+  ///
+  /// Without [store], the library stores no copy, so it asks the provider
+  /// each time it loads the resource. An offline region download needs
+  /// [store], or the region keeps nothing.
+  mln.ResourceResponse toMln({required bool store}) => switch (this) {
     ResourceResponseBytes(:final data) => mln.ResourceResponse(
       bytes: data,
-      noStore: true,
+      noStore: !store,
     ),
     ResourceResponseNoContent() => mln.ResourceResponse(
       status: mln.ResourceResponseStatus.noContent,
-      noStore: true,
+      noStore: !store,
     ),
     ResourceResponseNotFound() => mln.ResourceResponse(
       status: mln.ResourceResponseStatus.error,
@@ -818,6 +821,12 @@ extension ResourceResponseExt on ResourceResponse {
       status: mln.ResourceResponseStatus.passThrough,
     ),
   };
+}
+
+/// Converts a byte range of a request from the C API.
+extension MlnResourceRangeExt on mln.ResourceRange {
+  /// This range as a [ResourceRange].
+  ResourceRange toResourceRange() => ResourceRange(start: start, end: end);
 }
 
 /// Converts a request change to the C API.

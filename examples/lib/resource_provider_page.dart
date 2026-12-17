@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:maplibre/maplibre.dart';
@@ -52,16 +53,34 @@ class _ResourceProviderPageState extends State<ResourceProviderPage> {
     super.dispose();
   }
 
+  /// The paths of the app's assets.
+  static final Future<Set<String>> _assets = AssetManifest.loadFromAssetBundle(
+    rootBundle,
+  ).then((manifest) => manifest.listAssets().toSet());
+
   /// Serves the style, and files of the app's assets under `app://`.
   static Future<ResourceResponse> _serve(ResourceRequest request) async {
     if (request.url == 'app://style.json') {
       return .bytes(utf8.encode(jsonEncode(_style)));
     }
     final path = 'assets/${request.url.substring('app://'.length)}';
-    // A missing asset throws, which fails the request.
+    final assets = await _assets;
+    if (!assets.contains(path)) return const .notFound();
     final data = await rootBundle.load(path);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    // A ranged request, such as one of a `pmtiles://` source, wants only
+    // the bytes of its range.
+    final range = request.range;
+    if (range == null) return .bytes(bytes);
     return .bytes(
-      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      Uint8List.sublistView(
+        bytes,
+        math.min(range.start, bytes.length),
+        math.min(range.end + 1, bytes.length),
+      ),
     );
   }
 

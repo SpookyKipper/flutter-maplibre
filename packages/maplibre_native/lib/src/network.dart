@@ -129,11 +129,17 @@ Future<void> _provide(
     pi.ResourceRequest(
       url: info.requestedUrl,
       kind: info.kind.toMapResourceKind(),
-      cancelled: () => !request.isClosed && request.isCancelled(),
+      range: info.range?.toResourceRange(),
+      isCancelled: () => !request.isClosed && request.isCancelled(),
+      whenCancelled: () => _whenCancelled(request),
     ),
   );
   try {
-    request.complete(response.toMln());
+    // A map asks again each time it needs the resource, but an offline
+    // region keeps what it downloads.
+    request.complete(
+      response.toMln(store: info.usage == ResourceUsage.offline),
+    );
   } on MaplibreException catch (error) {
     // The library cancelled the request meanwhile, such as for a tile that
     // left the view, and drops the answer.
@@ -146,6 +152,23 @@ Future<void> _provide(
       ),
     );
   }
+}
+
+/// Completes once the library cancels [request], and never if it answers
+/// it first.
+Future<void> _whenCancelled(ResourceRequestHandle request) {
+  final cancelled = Completer<void>();
+  void cancel() {
+    if (!cancelled.isCompleted) cancelled.complete();
+  }
+
+  // An answered request can't be cancelled any more.
+  if (request.isClosed) return cancelled.future;
+  final already = request.setCancelCallback(
+    ResourceRequestCancelHandler(callback: cancel),
+  );
+  if (already) cancel();
+  return cancelled.future;
 }
 
 void _transformResource(

@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_native/src/map_renderer.dart';
+import 'package:maplibre_native/src/offline_manager.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart' as mln;
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
@@ -77,6 +79,80 @@ ResourceResponse _serve(ResourceRequest request) {
     MapResourceKind.glyphs => const .noContent(),
     _ => .error('unexpected request for $url'),
   };
+}
+
+/// The bytes of [value] as a protobuf varint.
+List<int> _varint(int value) {
+  final bytes = <int>[];
+  var rest = value;
+  while (rest >= 0x80) {
+    bytes.add(rest & 0x7f | 0x80);
+    rest >>= 7;
+  }
+  return bytes..add(rest);
+}
+
+/// A Mapbox Vector Tile with one square that covers the tile, in the
+/// source layer `x`.
+Uint8List _vectorTile() {
+  List<int> field(int number, List<int> bytes) => [
+    ..._varint(number << 3 | 2),
+    ..._varint(bytes.length),
+    ...bytes,
+  ];
+  // MoveTo(0, 0), LineTo(4096, 0), (4096, 4096), (0, 4096), ClosePath, as
+  // zigzag deltas.
+  final geometry = [9, 0, 0, 26, 8192, 0, 0, 8192, 8191, 0, 15];
+  final feature = [
+    ...[3 << 3, 3], // a polygon
+    ...field(4, [for (final g in geometry) ..._varint(g)]),
+  ];
+  final layer = [
+    ...[15 << 3, 2], // version 2
+    ...field(1, utf8.encode('x')),
+    ...field(2, feature),
+    ...[5 << 3, ..._varint(4096)], // the extent
+  ];
+  return Uint8List.fromList(field(3, layer));
+}
+
+/// A PMTiles archive whose only tile, at zoom 0, is [_vectorTile].
+Uint8List _pmtiles() {
+  final tile = _vectorTile();
+  // One entry: tile id 0, run length 1, the tile's length, offset 0 + 1.
+  final directory = [1, 0, 1, ..._varint(tile.length), 1];
+  final metadata = utf8.encode(
+    jsonEncode({
+      'vector_layers': [
+        {'id': 'x', 'fields': <String, Object?>{}},
+      ],
+    }),
+  );
+  const headerLength = 127;
+  final metadataOffset = headerLength + directory.length;
+  final tileOffset = metadataOffset + metadata.length;
+  final header = ByteData(headerLength)
+    ..setUint64(8, headerLength, Endian.little)
+    ..setUint64(16, directory.length, Endian.little)
+    ..setUint64(24, metadataOffset, Endian.little)
+    ..setUint64(32, metadata.length, Endian.little)
+    ..setUint64(40, tileOffset, Endian.little) // no leaf directories
+    ..setUint64(56, tileOffset, Endian.little)
+    ..setUint64(64, tile.length, Endian.little)
+    ..setUint64(72, 1, Endian.little) // addressed tiles
+    ..setUint64(80, 1, Endian.little) // tile entries
+    ..setUint64(88, 1, Endian.little) // tile contents
+    ..setUint8(96, 1) // clustered
+    ..setUint8(97, 1) // no internal compression
+    ..setUint8(98, 1) // no tile compression
+    ..setUint8(99, 1) // MVT tiles
+    ..setInt32(102, -1800000000, Endian.little)
+    ..setInt32(106, -850000000, Endian.little)
+    ..setInt32(110, 1800000000, Endian.little)
+    ..setInt32(114, 850000000, Endian.little);
+  final bytes = header.buffer.asUint8List()
+    ..setAll(0, [...ascii.encode('PMTiles'), 3]);
+  return Uint8List.fromList([...bytes, ...directory, ...metadata, ...tile]);
 }
 
 void main() {
@@ -279,5 +355,127 @@ void main() {
     release.complete();
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(errors, isEmpty);
+  });
+
+  test('a ranged request gets only its bytes', () async {
+    final archive = _pmtiles();
+    final ranges = <ResourceRange?>[];
+    MapLibreNetwork.resourceProvider = ResourceProvider(
+      routes: const [ResourceRoute(urlPrefix: 'app://')],
+      callback: (request) {
+        if (request.kind == MapResourceKind.style) {
+          return .bytes(
+            _json({
+              'version': 8,
+              'sources': {
+                'p': {'type': 'vector', 'url': 'pmtiles://app://x.pmtiles'},
+              },
+              'layers': [
+                {'id': 'f', 'type': 'fill', 'source': 'p', 'source-layer': 'x'},
+              ],
+            }),
+          );
+        }
+        final range = request.range;
+        ranges.add(range);
+        if (range == null) return .bytes(archive);
+        return .bytes(
+          Uint8List.sublistView(
+            archive,
+            math.min(range.start, archive.length),
+            math.min(range.end + 1, archive.length),
+          ),
+        );
+      },
+    );
+    final renderer = await create('app://style.json');
+    final options = mln.SourceFeatureQueryOptions(sourceLayerIds: ['x']);
+    await until('the tile of the archive', () async {
+      renderer.demandFrame();
+      final found = await renderer.map.querySourceFeatures(
+        'p',
+        options: options,
+      );
+      return found.isNotEmpty;
+    });
+    expect(ranges, isNotEmpty);
+    expect(ranges, everyElement(isNotNull));
+    expect(ranges.first, const ResourceRange(start: 0, end: 16383));
+  });
+
+  test('a request completes cancelled when the map drops it', () async {
+    final held = <ResourceRequest>[];
+    final cancelled = <String>[];
+    final release = Completer<void>();
+    MapLibreNetwork.resourceProvider = ResourceProvider(
+      routes: const [ResourceRoute(urlPrefix: 'app://')],
+      callback: (request) async {
+        if (request.kind == MapResourceKind.style) return _serve(request);
+        held.add(request);
+        unawaited(request.cancelled.then((_) => cancelled.add(request.url)));
+        await release.future;
+        return _serve(request);
+      },
+    );
+    final renderer = await create('app://style.json');
+    await until('held requests', () {
+      renderer.demandFrame();
+      return held.isNotEmpty;
+    });
+    await renderer.map.setStyle(
+      const mln.JsonDocument.text({
+        'version': 8,
+        'sources': <String, Object?>{},
+        'layers': <Object?>[],
+      }),
+    );
+    await until('cancelled requests', () => cancelled.isNotEmpty);
+    expect(
+      held.where((r) => cancelled.contains(r.url)),
+      everyElement(
+        predicate<ResourceRequest>((r) => r.isCancelled, 'is cancelled'),
+      ),
+    );
+    release.complete();
+  });
+
+  test('an offline region keeps the resources that the provider serves, and '
+      'loads without it', () async {
+    final requests = <ResourceRequest>[];
+    MapLibreNetwork.resourceProvider = ResourceProvider(
+      routes: const [ResourceRoute(urlPrefix: 'app://')],
+      callback: (request) {
+        requests.add(request);
+        return _serve(request);
+      },
+    );
+    final manager = await OfflineManagerNative.create();
+    addTearDown(manager.dispose);
+    final done = await manager
+        .downloadRegion(
+          definition: const OfflineTilePyramidRegionDefinition(
+            bounds: GeoBox(west: -10, east: 10, south: -10, north: 10),
+            styleUrl: 'app://style.json',
+            minZoom: 0,
+            maxZoom: 1,
+            pixelRatio: 1,
+          ),
+        )
+        .firstWhere((progress) => progress.status.complete)
+        .timeout(const Duration(seconds: 20));
+    addTearDown(() => manager.deleteRegion(regionId: done.region.id));
+    expect(requests, isNotEmpty);
+    expect(done.status.completedTileCount, done.status.requiredTileCount);
+    expect(done.status.completedTileSize, greaterThan(0));
+    expect(done.status.completedResourceSize, greaterThan(0));
+
+    // The region serves the map without the provider and the network.
+    MapLibreNetwork.resourceProvider = null;
+    MapLibreNetwork.offline = true;
+    final renderer = await create('app://style.json');
+    await until(
+      'the GeoJSON of the region',
+      () async => (await features(renderer, 'points')).isNotEmpty,
+    );
   });
 }
