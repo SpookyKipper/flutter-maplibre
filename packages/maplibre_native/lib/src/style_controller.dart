@@ -292,6 +292,14 @@ class StyleControllerNative extends StyleController
   ) => _replaceTileSource(id, specification);
 
   @override
+  Future<void> invalidateSourceTiles(
+    String id,
+    SourceTileSelection tiles,
+  ) async {
+    await _map.invalidateSourceTiles(id, tiles.toMln());
+  }
+
+  @override
   Future<void> setTileJsonUrl(
     String id,
     String url,

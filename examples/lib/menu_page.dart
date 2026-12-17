@@ -30,6 +30,7 @@ import 'package:maplibre_example/style_layers_line_page.dart';
 import 'package:maplibre_example/style_layers_raster_page.dart';
 import 'package:maplibre_example/style_layers_symbol_page.dart';
 import 'package:maplibre_example/style_sources_image_page.dart';
+import 'package:maplibre_example/style_sources_type_page.dart';
 import 'package:maplibre_example/style_sources_vector_page.dart';
 import 'package:maplibre_example/styled_map_page.dart';
 import 'package:maplibre_example/terrain_page.dart';
@@ -223,6 +224,11 @@ class MenuPage extends StatelessWidget {
                           label: 'Vector',
                           iconData: Icons.category,
                           location: StyleSourcesVectorPage.location,
+                        ),
+                        ItemCard(
+                          label: 'Source Type',
+                          iconData: Icons.grid_on,
+                          location: StyleSourcesTypePage.location,
                         ),
                       ],
                     ),

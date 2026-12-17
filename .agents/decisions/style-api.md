@@ -169,3 +169,25 @@
   `StyleTransitionOptions` with `enablePlacementTransitions` null, which
   keeps what `setPlacementTransitions` set. `setPlacementTransitions` stays a method of its
   own, as folding it in would break the 0.4 API.
+- **Source types served from Dart are registered once, globally, on a
+  static `MapLibreRegistry` that every runtime gets, built lazily before
+  the first map or `OfflineManager` and closed after that.** mln-rs
+  registers source types on an immutable registry that a runtime takes at
+  creation, and a registration lives for the process, so a static registry
+  matches the engine (as in maplibre-compose) and per-map registries would
+  only add runtimes that can't share a cache of source types. Adding a type
+  later throws a `StateError` instead of silently missing the running maps.
+  Without source types the runtimes use the default registry. The
+  registrations hold callbacks of the UI isolate's delivery queue, so a hot
+  restart, a new isolate with fresh statics, builds a new registry; the old
+  one is unused. The names follow mln-rs: `SourceType` (`.geometry`,
+  `.raster`, `.rasterDem`, its `PluginSourceTypeOptions`), `PluginSource`
+  for a source of such a type, `TileRequest` and `TileResponse` (its
+  `PluginTileResponse`, with `.image` for `encodedImage`), and
+  `StyleSources.invalidateTiles` with a `SourceTileSelection`
+  (`MapHandle.invalidateSourceTiles`). A `PluginSource` keeps the rest of
+  its source JSON in `options`, which each `TileRequest` carries, so one
+  type serves sources with different settings. `SourceType.loadTile`
+  checks in Dart that the answer fits the kind, for a clear error; the
+  failure goes to the map as a tile error, which the map logs. A cancelled
+  request is marked (`TileRequest.isCancelled`) and its answer dropped.

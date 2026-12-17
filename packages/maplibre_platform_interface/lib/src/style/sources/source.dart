@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -14,6 +16,7 @@ part 'vector_source.dart';
 part 'image_source.dart';
 part 'style_sources.dart';
 part 'feature_ref.dart';
+part 'source_type.dart';
 
 /// The base Source class that can't be used directly.
 ///
@@ -26,8 +29,8 @@ interface class Source {
   const Source({required this.id});
 
   /// Reads the source [id] from its JSON in a style. The class follows its
-  /// `type`, and a type that this version of the package doesn't know gives a
-  /// plain [Source].
+  /// `type`: a [PluginSource] for a type of [MapLibreRegistry], and a plain
+  /// [Source] for a type that this version of the package doesn't know.
   factory Source.fromJson(String id, Map<String, Object?> json) =>
       switch (json['type']) {
         'geojson' => GeoJsonSource._fromJson(id, json),
@@ -39,6 +42,8 @@ interface class Source {
           url: json['url'] as String? ?? '',
           coordinates: LngLatQuad._fromJson(json['coordinates']),
         ),
+        final String type when MapLibreRegistry.sourceType(type) != null =>
+          PluginSource(id: id, type: type, options: {...json}..remove('type')),
         _ => Source(id: id),
       };
 

@@ -51,6 +51,11 @@
 
 ### Features
 
+- `MapLibreRegistry.addSourceType` adds source types whose tiles Dart
+  serves per tile as GeoJSON, MVT, MLT or images, shown through a
+  `PluginSource`, and `style.sources.invalidateTiles` makes such a source
+  load its tiles again
+  ([#655](https://github.com/maplibre/flutter-maplibre/issues/655)).
 - `Expression.evaluate` computes an expression for a zoom level, a feature
   and its state without a map, such as for a legend
   ([#666](https://github.com/maplibre/flutter-maplibre/issues/666)).

@@ -14,6 +14,7 @@ import 'network_test.dart' as network;
 import 'offline_test.dart' as offline;
 import 'paused_test.dart' as paused;
 import 'projection_test.dart' as projection;
+import 'source_type_test.dart' as source_type;
 import 'style_state_test.dart' as style_state;
 import 'style_test.dart' as style;
 import 'ui_test.dart' as ui;
@@ -32,6 +33,7 @@ void main() {
   style_state.runTests();
   features.runTests();
   mlt.runTests();
+  source_type.runTests();
   network.runTests();
   layers.runTests();
   gestures.runTests();

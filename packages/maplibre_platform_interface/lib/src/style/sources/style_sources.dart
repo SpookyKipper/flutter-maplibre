@@ -277,6 +277,25 @@ final class StyleSources extends Iterable<Source> implements Listenable {
     await _backend.setTileJsonUrl(id, url, specification);
   }
 
+  /// Makes the [PluginSource] [id] load [tiles] again, every tile by
+  /// default: its [TileProvider] gets new requests for the selected tiles
+  /// that the map shows. [SourceTileSelection.all] also drops the tiles that
+  /// the map keeps for later.
+  ///
+  /// Call it when the data behind a source changed, such as a setting that
+  /// the provider reads.
+  ///
+  /// Fails with an [ArgumentError] if the style has no such source or it is
+  /// not a [PluginSource].
+  Future<void> invalidateTiles(
+    String id, {
+    SourceTileSelection tiles = const SourceTileSelection.all(),
+  }) async {
+    if (_detachedOrWarn()) return;
+    _sourceOfType<PluginSource>(id);
+    await _backend.invalidateSourceTiles(id, tiles);
+  }
+
   /// Merges [state] into the feature state of [feature]: its keys replace the
   /// same keys of the feature, and the other keys stay.
   ///

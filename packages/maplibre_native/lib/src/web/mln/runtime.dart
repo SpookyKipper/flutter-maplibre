@@ -154,11 +154,8 @@ final class AcquiredFrameHandle {
   final JSObject js;
 }
 
-/// A tile request of a plugin source; not used on the web.
-final class TileRequestHandle {}
-
-/// A registry of plugin sources; not used on the web.
-final class RegistryHandle {}
+/// Wraps [js], the JS handle of a tile request that a plugin source gets.
+TileRequestHandle tileRequestFromJs(JSObject js) => TileRequestHandle._(js);
 
 /// A resource request; not used on the web.
 final class ResourceRequestHandle {}

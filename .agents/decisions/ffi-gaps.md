@@ -76,3 +76,9 @@
   drops the label placement, so labels fade in again. A sleeping Android map
   therefore keeps its Surface instead of releasing it, and a Surface that
   Flutter replaces (a resize, a memory trim) still costs the placement.
+- The plugin module ABI of `RegistryBuilderHandle.loadPlugin`
+  (`maplibre_plugin_abi.h`) registers layers, expressions, projections,
+  style members, routers and feature transforms, but no source types, so
+  source types are only served from Dart, through the UI isolate. A native
+  or wasm plugin module with its own source types (#733) needs a source
+  registration in that ABI. `loadPlugin` itself is not wrapped yet.

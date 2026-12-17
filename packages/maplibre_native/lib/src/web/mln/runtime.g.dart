@@ -781,6 +781,61 @@ final class StyleExpressionHandle {
   }
 }
 
+final class RegistryBuilderHandle {
+  RegistryBuilderHandle._(this.js);
+
+  /// The JS handle.
+  final JSObject js;
+
+  /// Creates a registry builder, as `RegistryBuilderHandle.create` does.
+  static RegistryBuilderHandle create(bool includeBuiltins) =>
+      RegistryBuilderHandle._(
+        _call(mlnModule['RegistryBuilderHandle']! as JSObject, 'create', [
+              includeBuiltins.toJS,
+            ])!
+            as JSObject,
+      );
+
+  void dispose() => _call(js, 'dispose', []);
+
+  RegistryHandle build() {
+    final r = _call(js, 'build', []);
+    return RegistryHandle._(r! as JSObject);
+  }
+
+  void loadPlugin(PluginModule plugin) =>
+      _call(js, 'loadPlugin', [encodePluginModule(plugin)]);
+
+  void registerSourceType(
+    PluginSourceTypeOptions options,
+    PluginSourceHandler handler,
+  ) => _call(js, 'registerSourceType', [
+    encodePluginSourceTypeOptions(options),
+    encodePluginSourceHandler(handler),
+  ]);
+}
+
+final class RegistryHandle {
+  RegistryHandle._(this.js);
+
+  /// The JS handle.
+  final JSObject js;
+
+  void dispose() => _call(js, 'dispose', []);
+}
+
+final class TileRequestHandle {
+  TileRequestHandle._(this.js);
+
+  /// The JS handle.
+  final JSObject js;
+
+  void dispose() => _call(js, 'dispose', []);
+
+  void deliver(PluginTileResponse response) =>
+      _call(js, 'deliver', [encodePluginTileResponse(response)]);
+}
+
 extension type MapHandleDiscarding._(JSObject js) {
   void addStyleLayerJson(Object? layerJson, {String? beforeLayerId}) => _call(
     js,

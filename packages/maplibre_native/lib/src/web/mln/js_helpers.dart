@@ -53,6 +53,17 @@ JSFunction _encodeResourceTransformCallback(
   ResourceTransformRequestHandle.fromJs(request),
 )).toJS;
 
+JSFunction _encodePluginSourceFetchTileCallback(
+  PluginSourceFetchTileCallback callback,
+) => ((JSAny? info, JSObject request) => callback(
+  decodePluginTileFetchInfo(info),
+  tileRequestFromJs(request),
+)).toJS;
+
+JSFunction _encodePluginSourceCancelTileCallback(
+  PluginSourceCancelTileCallback callback,
+) => ((JSAny? info) => callback(decodePluginTileCancelInfo(info))).toJS;
+
 /// Decodes the `CommandCompletion` of a map command.
 CommandCompletion decodeCommandCompletion(JSAny? value) {
   if (value.isUndefinedOrNull) {

@@ -71,6 +71,9 @@ abstract interface class StyleBackend {
     Map<String, Object?> specification,
   );
 
+  /// Makes the plugin source [id] load the [tiles] again.
+  Future<void> invalidateSourceTiles(String id, SourceTileSelection tiles);
+
   /// Merges [state] into the feature state of [feature].
   void setFeatureState(FeatureRef feature, Map<String, Object?> state);
 

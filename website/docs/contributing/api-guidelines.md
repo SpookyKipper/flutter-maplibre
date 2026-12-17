@@ -76,6 +76,8 @@ shorthands, and a new form is a new constructor.
 | `QueryGeometry`  | `.point`, `.rect`, `.line`, `.viewport`                     |
 | `GeoJsonData`    | `.featureCollection`, `.feature`, `.geometry`, `.json`, `.text` |
 | `MarkerIcon`     | `.iconData`, `.asset`, `.bytes`, `.provider`, `.named`, `.expression` |
+| `SourceType`     | `.geometry`, `.raster`, `.rasterDem`                        |
+| `TileResponse`   | `.geoJson`, `.mvt`, `.mlt`, `.image`, `.empty`, `.missing`  |
 
 - Adding a subclass to a sealed class is not a breaking change when apps
   create one instance and pass it in (`CameraUpdate`, `QueryGeometry`) or get

@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native/src/mln.dart' as mln;
 import 'package:maplibre_native/src/network.dart';
+import 'package:maplibre_native/src/registry.dart';
 import 'package:maplibre_native/src/render_recovery.dart';
 import 'package:maplibre_native/src/web/loader.dart';
 import 'package:maplibre_native/src/web/mln/runtime.dart';
@@ -137,7 +138,10 @@ final class MapRenderer {
     final viewType = 'maplibre-native-ffi-${_nextViewId++}';
     ui_web.platformViewRegistry.registerViewFactory(viewType, (_) => canvas);
     try {
-      runtime = createRuntime();
+      runtime = createRuntime(
+        // `mln` is this binding on web; the cast only satisfies the analyzer.
+        options: RuntimeOptions(registry: sharedRegistry() as RegistryHandle?),
+      );
       // `mln` is this binding on web; the cast only satisfies the analyzer,
       // which resolves `mln` to the `dart:ffi` binding.
       await useNetworkSettings(runtime as mln.RuntimeHandle);
