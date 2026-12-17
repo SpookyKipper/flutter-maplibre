@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:maplibre/maplibre.dart';
+import 'package:maplibre/src/marker_cluster.dart';
 import 'package:maplibre/src/translucent_pointer.dart';
 
 /// Use the [WidgetLayer] to display [Widget]s on the [MapLibreMap]
@@ -11,14 +13,23 @@ import 'package:maplibre/src/translucent_pointer.dart';
 /// loses its state, while it lies on the far side of a globe or its
 /// [Marker.size] lies outside of the map.
 ///
+/// Set [cluster] to show markers that are close together on the screen as
+/// one widget, see [WidgetLayerCluster].
+///
 /// {@category Layers}
 class WidgetLayer extends StatelessWidget {
   /// Create a new [WidgetLayer] widget.
   const WidgetLayer({
     required this.markers,
     this.allowInteraction = false,
+    this.cluster,
     super.key,
   });
+
+  /// Groups the markers that are close together on the screen into
+  /// clusters, or null to show every marker. A marker in a cluster is not
+  /// built, like a marker outside of the map, and loses its state.
+  final WidgetLayerCluster? cluster;
 
   /// The list of [Marker]s.
   final List<Marker> markers;
@@ -33,23 +44,30 @@ class WidgetLayer extends StatelessWidget {
     final camera = CameraPosition.maybeOf(context);
     if (controller == null || camera == null) return const SizedBox.shrink();
 
-    final layer = LayoutBuilder(
+    return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
         // The map clips its children to its own size.
         final view = size.isFinite ? Offset.zero & size : null;
-        return Stack(children: _children(controller, camera, view));
+        final (markers, clusters) = _children(controller, camera, view);
+        final markerStack = Stack(children: markers);
+        return Stack(
+          children: [
+            // The markers must not keep pointers from the map's gestures.
+            if (allowInteraction)
+              markerStack
+            else
+              TranslucentPointer(child: markerStack),
+            ...clusters,
+          ],
+        );
       },
     );
-
-    if (allowInteraction) return layer;
-    // The markers must not keep pointers from the map's gestures.
-    return TranslucentPointer(child: layer);
   }
 
   /// The markers that show in [view], the part of the screen that the map
   /// covers, or all markers on the near side of a globe without a [view].
-  List<Widget> _children(
+  (List<Widget>, List<Widget>) _children(
     MapController controller,
     CameraPosition camera,
     Rect? view,
@@ -67,17 +85,47 @@ class WidgetLayer extends StatelessWidget {
     ];
     final offsets = controller.toScreenLocations(points);
 
+    final matrices = <Matrix4?>[
+      for (final (i, m) in markers.indexed)
+        _markerMatrix(
+          (offsets[i * 4 + 2] - offsets[i * 4 + 1]) *
+              _eastStep(m.point.lon, step).sign,
+          (offsets[i * 4 + 3] - offsets[i * 4 + 1]) *
+              _northStep(_stepLatitude(m.point.lat), step).sign,
+          flat: m.flat,
+          rotate: m.rotate,
+        ),
+    ];
+
+    final cluster = this.cluster;
+    final groups = switch (cluster) {
+      final cluster? when camera.zoom < (cluster.maxZoom ?? double.infinity) =>
+        // A marker on the far side of a globe joins no cluster.
+        clusterOffsets(
+          [
+            for (final (i, matrix) in matrices.indexed)
+              if (matrix == null) null else offsets[i * 4],
+          ],
+          radius: cluster.radius,
+          minPoints: cluster.minPoints,
+        ),
+      _ => [
+        for (var i = 0; i < markers.length; i++) [i],
+      ],
+    };
+
     final children = <Widget>[];
-    for (final (i, m) in markers.indexed) {
+    final clusters = <Widget>[];
+    for (final group in groups) {
+      if (group.length > 1) {
+        final widget = _cluster(controller, camera, view, offsets, group);
+        if (widget != null) clusters.add(widget);
+        continue;
+      }
+      final i = group.single;
+      final m = markers[i];
       final offset = offsets[i * 4];
-      final base = offsets[i * 4 + 1];
-      final lat = _stepLatitude(m.point.lat);
-      final matrix = _markerMatrix(
-        (offsets[i * 4 + 2] - base) * _eastStep(m.point.lon, step).sign,
-        (offsets[i * 4 + 3] - base) * _northStep(lat, step).sign,
-        flat: m.flat,
-        rotate: m.rotate,
-      );
+      final matrix = matrices[i];
       // A marker on the far side of a globe, or behind the camera, hides.
       if (matrix == null) continue;
       if (view != null && !view.overlaps(_markerBounds(m, offset, matrix))) {
@@ -99,8 +147,69 @@ class WidgetLayer extends StatelessWidget {
         ),
       );
     }
-    return children;
+    return (children, clusters);
   }
+
+  /// The widget of the cluster of the markers at [group], indices into
+  /// [markers] whose screen locations are every fourth of [offsets], or null
+  /// if it lies outside of [view].
+  Widget? _cluster(
+    MapController controller,
+    CameraPosition camera,
+    Rect? view,
+    List<Offset> offsets,
+    List<int> group,
+  ) {
+    final options = cluster!;
+    var center = Offset.zero;
+    for (final i in group) {
+      center += offsets[i * 4];
+    }
+    center /= group.length.toDouble();
+    final rect = Rect.fromCenter(
+      center: center,
+      width: options.size.width,
+      height: options.size.height,
+    );
+    if (view != null && !view.overlaps(rect)) return null;
+    final markerCluster = MarkerCluster([for (final i in group) markers[i]]);
+    return Positioned.fromRect(
+      // A cluster keeps its state while it keeps its first marker.
+      key: ValueKey(('cluster', group.first)),
+      rect: rect,
+      // A tap goes to the cluster, and a drag pans the map.
+      child: SharedPointer(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => switch (options.onClick) {
+            final onClick? => onClick(markerCluster),
+            null => _showCluster(controller, camera, markerCluster, options),
+          },
+          child: Builder(
+            builder: (context) => options.builder(context, markerCluster),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Moves the camera to show the markers of [cluster], or zooms in on it if
+/// they are at one location.
+void _showCluster(
+  MapController controller,
+  CameraPosition camera,
+  MarkerCluster cluster,
+  WidgetLayerCluster options,
+) {
+  final bounds = cluster.bounds;
+  final CameraUpdate update;
+  if (bounds.west == bounds.east && bounds.south == bounds.north) {
+    update = .position(center: cluster.point, zoom: camera.zoom + 2);
+  } else {
+    update = .bounds(bounds, margin: EdgeInsets.all(options.size.longestSide));
+  }
+  unawaited(controller.animateCamera(update));
 }
 
 /// The bounds on the screen of [marker], at [offset] and turned by

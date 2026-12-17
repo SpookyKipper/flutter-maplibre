@@ -51,6 +51,7 @@ class MarkerLayer extends Layer<Feature<Point>> {
     this.textHaloBlur = const .literal(0),
     this.textTranslate = const .literal(Offset.zero),
     this.iconAnchor = const .literal(IconAnchor.center),
+    this.cluster,
     super.id,
     super.anchor,
     super.minZoom = 0,
@@ -215,6 +216,18 @@ class MarkerLayer extends Layer<Feature<Point>> {
 
   /// Part of the icon placed closest to the anchor.
   final Expression<IconAnchor> iconAnchor;
+
+  /// Groups the points that are close together on the screen into
+  /// clusters, which show as circles with the number of their points.
+  ///
+  /// ```dart
+  /// MarkerLayer(
+  ///   points: points,
+  ///   cluster: const LayerCluster(radius: 40),
+  /// )
+  /// ```
+  @override
+  final LayerCluster? cluster;
 
   @override
   StyleLayer createStyleLayer({required String id, required String sourceId}) =>

@@ -97,15 +97,20 @@ class _TestLayer extends Layer<Feature<Point>> {
     this.type = 'circle',
     this.sourceLayerId,
     this.testIcon,
+    this.testCluster,
   });
 
   final num radius;
   final String type;
   final String? sourceLayerId;
   final MarkerIcon? testIcon;
+  final LayerCluster? testCluster;
 
   @override
   MarkerIcon? get icon => testIcon;
+
+  @override
+  LayerCluster? get cluster => testCluster;
 
   @override
   StyleLayer createStyleLayer({required String id, required String sourceId}) =>
@@ -1017,6 +1022,144 @@ void main() {
           MarkerIcon.bytes(Uint8List.fromList([1, 2, 3])),
           isNot(MarkerIcon.bytes(Uint8List.fromList([1, 2, 4]))),
         );
+      });
+    });
+
+    group('clusters', () {
+      const cluster = LayerCluster(radius: 40, maxZoom: 12);
+
+      GeoJsonCluster? sourceCluster(String id) =>
+          (sources[id]! as GeoJsonSource).cluster;
+
+      test('cluster the source and draw circles and labels above', () {
+        attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+          _TestLayer(list: list, id: 'b'),
+        ]);
+        expect(ids(), ['a', 'a-cluster', 'a-cluster-count', 'b']);
+        expect(
+          sourceCluster('a'),
+          const GeoJsonCluster(radius: 40, maxZoom: 12),
+        );
+        expect(sourceCluster('b'), isNull);
+        // The layer shows the points that are in no cluster.
+        expect(layers['a']!.filter!.toJson(), [
+          '!',
+          ['has', 'point_count'],
+        ]);
+        final circles = layers['a-cluster']! as CircleStyleLayer;
+        expect(circles.sourceId, 'a');
+        expect(circles.filter!.toJson(), ['has', 'point_count']);
+        final labels = layers['a-cluster-count']! as SymbolStyleLayer;
+        expect(labels.sourceId, 'a');
+        expect(labels.textField.toJson(), ['get', 'point_count_abbreviated']);
+      });
+
+      test('own the style layers of the clusters', () {
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+        ]);
+        expect(manager.ownsLayer('a-cluster'), isTrue);
+        expect(manager.ownsLayer('a-cluster-count'), isTrue);
+        expect(manager.clusterEntryOf('a-cluster-count'), same(manager['a']));
+        expect(manager.clusterEntryOf('a'), isNull);
+        expect(() => layers.remove('a-cluster'), throwsStateError);
+      });
+
+      test('restyle the clusters in place', () {
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+        ]);
+        backend.calls.clear();
+        manager.update(const [
+          _TestLayer(
+            list: list,
+            id: 'a',
+            testCluster: LayerCluster(
+              radius: 40,
+              maxZoom: 12,
+              circleRadius: .literal(30),
+            ),
+          ),
+        ]);
+        expect(backend.calls, ['setPaint a-cluster circle-radius 30']);
+      });
+
+      test('replace the source when the cluster options change', () {
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+        ]);
+        backend.calls.clear();
+        manager.update(const [
+          _TestLayer(
+            list: list,
+            id: 'a',
+            testCluster: LayerCluster(radius: 60),
+          ),
+        ]);
+        expect(backend.calls, [
+          'removeLayer a-cluster-count',
+          'removeLayer a-cluster',
+          'removeLayer a',
+          'removeSource a',
+          'addSource a',
+          'addLayer a-cluster-count below null',
+          'addLayer a-cluster below a-cluster-count',
+          'addLayer a below a-cluster',
+        ]);
+        expect(sourceCluster('a')!.radius, 60);
+
+        // Off again.
+        backend.calls.clear();
+        manager.update(const [_TestLayer(list: list, id: 'a')]);
+        expect(ids(), ['a']);
+        expect(sourceCluster('a'), isNull);
+        expect(layers['a']!.filter, isNull);
+      });
+
+      test('remove the style layers of the clusters with the layer', () {
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+        ]);
+        manager.update(const []);
+        expect(ids(), isEmpty);
+        expect(sourceIds(), isEmpty);
+      });
+
+      test('come back with another style', () {
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', testCluster: cluster),
+        ]);
+        manager.detach();
+        layers.dispose();
+        sources.dispose();
+        manager.attach(style);
+        expect(ids(), ['a', 'a-cluster', 'a-cluster-count']);
+      });
+
+      test('reject an id whose cluster layers the style has', () async {
+        await layers.add(BackgroundStyleLayer(id: 'a-cluster'));
+        final manager = attached(const []);
+        expect(
+          () => manager.update(const [
+            _TestLayer(list: list, id: 'a', testCluster: cluster),
+          ]),
+          throwsArgumentError,
+        );
+      });
+
+      test('keep below an anchor as one group', () async {
+        await layers.add(BackgroundStyleLayer(id: 'labels'));
+        attached(const [
+          _TestLayer(
+            list: list,
+            id: 'a',
+            anchor: .below('labels'),
+            testCluster: cluster,
+          ),
+          _TestLayer(list: list, id: 'b', anchor: .below('labels')),
+        ]);
+        expect(ids(), ['a', 'a-cluster', 'a-cluster-count', 'b', 'labels']);
       });
     });
   });

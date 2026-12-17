@@ -47,6 +47,28 @@ class _State extends MapLibreMapState {
   /// screen.
   final styleFeatures = <String, List<(Offset, Object?)>>{};
 
+  /// The clusters of the style layers of clusters, by layer id, with where
+  /// they are on the screen and their properties.
+  final clusterFeatures = <String, List<(Offset, Map<String, Object?>)>>{};
+
+  /// The camera updates of [animateCamera].
+  final animations = <CameraUpdate>[];
+
+  @override
+  Future<double> getClusterExpansionZoom(
+    String sourceId,
+    int clusterId,
+  ) async => clusterId + 0.5;
+
+  @override
+  Future<CameraAnimationResult> animateCamera(
+    CameraUpdate update, {
+    CameraAnimation animation = const CameraAnimation.ease(),
+  }) async {
+    animations.add(update);
+    return CameraAnimationResult.completed;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +123,19 @@ class _State extends MapLibreMapState {
               RenderedFeature(
                 id: null,
                 properties: {AnnotationManager.featureIndexProperty: index},
+                layerId: layerId,
+              ),
+            );
+          }
+        }
+      } else if (clusterFeatures[layerId] case final clusters?) {
+        for (final (position, properties) in clusters) {
+          if (rect.contains(position)) {
+            features.add(
+              RenderedFeature(
+                id: null,
+                properties: properties,
+                geometry: Point(_toLngLat(position)),
                 layerId: layerId,
               ),
             );
@@ -175,7 +210,11 @@ class _PointLayer extends Layer<Feature<Point>> {
     super.onClick,
     super.onEnter,
     super.onLeave,
+    this.cluster,
   });
+
+  @override
+  final LayerCluster? cluster;
 
   @override
   StyleLayer createStyleLayer({required String id, required String sourceId}) =>
@@ -908,5 +947,91 @@ void main() {
     platform.state.loadStyle(_Style());
     await tester.pump();
     expect(builds.last, isEmpty);
+  });
+
+  group('clusters', () {
+    const position = Offset(500, 300);
+
+    Future<void> pumpClusters(
+      WidgetTester tester,
+      LayerCluster cluster, {
+      LayerFeatureCallback? onClick,
+    }) async {
+      await pumpMap(tester, [
+        _PointLayer(
+          id: 'a',
+          list: [_point(0, 0)],
+          cluster: cluster,
+          onClick: onClick,
+        ),
+      ]);
+      platform.state
+        ..loadStyle(_Style())
+        ..clusterFeatures['a-cluster'] = [
+          (position, {'cluster': true, 'cluster_id': 7, 'point_count': 12}),
+        ];
+      await tester.pump();
+    }
+
+    Future<void> tap(WidgetTester tester, Offset at) async {
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a tap on a cluster zooms in to where it breaks up', (
+      tester,
+    ) async {
+      await pumpClusters(tester, const LayerCluster());
+      await tap(tester, position);
+      final update = platform.state.animations.single as CameraUpdatePosition;
+      expect(update.zoom, 7.5);
+      expect(update.center!.lon, closeTo(36, 1e-9));
+      expect(update.center!.lat, closeTo(0, 1e-9));
+    });
+
+    testWidgets('a tap next to a cluster finds it', (tester) async {
+      await pumpClusters(tester, const LayerCluster());
+      await tap(tester, position + const Offset(6, 0));
+      expect(platform.state.animations, hasLength(1));
+    });
+
+    testWidgets('a tap on a cluster calls onClick instead', (tester) async {
+      final clicks = <LayerClusterEvent>[];
+      await pumpClusters(tester, LayerCluster(onClick: clicks.add));
+      await tap(tester, position);
+      expect(platform.state.animations, isEmpty);
+      final click = clicks.single;
+      expect(click.sourceId, 'a');
+      expect(click.clusterId, 7);
+      expect(click.pointCount, 12);
+      expect(click.center.lon, closeTo(36, 1e-9));
+      expect(click.screenPoint, position);
+      expect(click.feature.properties['cluster'], isTrue);
+    });
+
+    testWidgets('a cluster takes the tap from the points below it', (
+      tester,
+    ) async {
+      final clicks = <LayerFeatureEvent>[];
+      await pumpClusters(tester, const LayerCluster(), onClick: clicks.add);
+      // A point of the layer, in no cluster, at the cluster.
+      platform.state.clusterFeatures['a-cluster'] = [
+        (_center, {'cluster': true, 'cluster_id': 3, 'point_count': 2}),
+      ];
+      await tap(tester, _center);
+      expect(clicks, isEmpty);
+      expect(platform.state.animations, hasLength(1));
+      // Elsewhere, the point gets the tap.
+      platform.state.clusterFeatures.clear();
+      await tap(tester, _center);
+      expect(clicks, hasLength(1));
+    });
+
+    testWidgets('a tap beside the clusters does nothing', (tester) async {
+      await pumpClusters(tester, const LayerCluster());
+      await tap(tester, const Offset(100, 100));
+      expect(platform.state.animations, isEmpty);
+    });
   });
 }

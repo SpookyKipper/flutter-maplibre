@@ -7,6 +7,7 @@ import 'package:maplibre_example/features_query_page.dart';
 import 'package:maplibre_example/gestures_page.dart';
 import 'package:maplibre_example/kiosk_page.dart';
 import 'package:maplibre_example/layers_circle_page.dart';
+import 'package:maplibre_example/layers_cluster_page.dart';
 import 'package:maplibre_example/layers_drag_page.dart';
 import 'package:maplibre_example/layers_hover_page.dart';
 import 'package:maplibre_example/layers_marker_page.dart';
@@ -107,6 +108,7 @@ class MyApp extends StatelessWidget {
         LayersMixedPage.location: (context) => const LayersMixedPage(),
         LayersCirclePage.location: (context) => const LayersCirclePage(),
         LayersMarkerPage.location: (context) => const LayersMarkerPage(),
+        LayersClusterPage.location: (context) => const LayersClusterPage(),
         LayersDragPage.location: (context) => const LayersDragPage(),
         LayersHoverPage.location: (context) => const LayersHoverPage(),
         LayersWidgetMarkerPage.location: (context) =>

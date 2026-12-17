@@ -89,3 +89,33 @@
   its state; each marker is keyed by its index, so the others keep theirs.
   User decision (2026-12-08): drop them rather than keep their state with
   `Offstage`, which would still build and lay out every marker.
+- **Clusters of `MarkerLayer` and `CircleLayer` (`Layer.cluster`, a
+  `LayerCluster`) are clusters of their GeoJSON source, drawn by two more
+  style layers, `<id>-cluster` (circles) and `<id>-cluster-count` (labels),
+  that the manager owns with the layer (#612).** The engine clusters, so
+  `getClusterExpansionZoom` and `getClusterLeaves` work on the layer's
+  source, and a tap on a cluster zooms to its expansion zoom unless
+  `LayerCluster.onClick` is set. The layer's own style layer gets
+  `!has point_count` added to its filter. `placeLayers` places the cluster
+  layers as members of the layer's anchor group right above it, so they need
+  no placement of their own. A source can't change its cluster options, so
+  a change of them replaces the source and the three style layers; a change
+  of the cluster style only updates the properties. The style fields are
+  expressions on `point_count`, instead of a builder of paint values.
+- **`WidgetLayer.cluster` (`WidgetLayerCluster`) groups widget markers in
+  Dart, by their screen locations on every build** (`clusterOffsets` of
+  `marker_cluster.dart`: greedy in list order, each unclustered marker takes
+  the unclustered ones within `radius` around it on a grid of cells of that
+  size, so a build stays linear). Widgets aren't in a source, so the engine
+  can't cluster them, and screen distance also covers pitch and globe. A
+  marker on the far side of a globe joins no cluster, and a cluster is
+  culled by its `size` like a marker (see above). A cluster widget sits
+  above the markers in a `SharedPointer`, which hit-tests it and lets the
+  map behind it hit-test as well: a tap goes to the cluster's tap
+  recognizer alone, which wins the arena's sweep (the map gets the release
+  only when it wins, see `gestures.md`), and a drag that starts on it pans
+  the map. A tap fits the camera to the cluster's bounds by default, or
+  zooms in by 2 on markers at one location. The cluster's `point` and
+  `bounds` unwrap the longitudes around its first marker, as the map draws
+  them, so a cluster across the antimeridian gets bounds with an east less
+  than the west.

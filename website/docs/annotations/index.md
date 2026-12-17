@@ -183,9 +183,61 @@ Widget build(BuildContext context) {
 See the
 [example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_polyline_page.dart).
 
+## Clusters
+
+`MarkerLayer` and `CircleLayer` group the points that are close together on
+the screen into clusters with `cluster`. Each cluster shows as a circle with
+the number of its points, and the layer shows only the points that are in
+no cluster. A tap on a cluster zooms in until it breaks up:
+
+```dart
+MarkerLayer(
+  points: points,
+  icon: const .iconData(Icons.location_on, color: Colors.red),
+  cluster: LayerCluster(
+    radius: 50, // in pixels of a 512 pixel tile
+    maxZoom: 14, // every point shows on its own above
+    // larger circles with more points
+    circleRadius: Expression.step(
+      Expression.get('point_count').asNumber(),
+      const .literal(16),
+      {10: const .literal(20), 100: const .literal(26)},
+    ),
+    circleColor: const .literal(Colors.indigo),
+    textColor: const .literal(Colors.white),
+  ),
+)
+```
+
+The style fields of `LayerCluster` are expressions on the properties of a
+cluster: `point_count`, `point_count_abbreviated`, and the ones that
+`properties` accumulates from its points. `onClick` replaces the zoom, for
+example to list the points of the cluster:
+
+```dart
+cluster: LayerCluster(
+  onClick: (event) async {
+    final points = await controller.getClusterLeaves(
+      event.sourceId,
+      event.clusterId,
+      limit: event.pointCount,
+    );
+  },
+),
+```
+
+The map clusters the points in its [GeoJSON source](../sources/geojson.md),
+and draws the clusters with two more style layers on top of the layer (see
+[Ids](#ids)). Markers in a [`WidgetLayer`](widgets.md#clusters) cluster as well.
+
+See the
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_cluster_page.dart).
+
 ## Ids
 
-Every annotation layer is a style layer with a GeoJSON source of the same id.
+Every annotation layer is a style layer with a GeoJSON source of the same id,
+and with `cluster`, the style layers `<id>-cluster` of the cluster circles
+and `<id>-cluster-count` of their labels.
 Set `id` to name them:
 
 ```dart
