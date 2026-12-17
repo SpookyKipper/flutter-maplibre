@@ -190,6 +190,43 @@ void runTests() {
       );
     });
 
+    testWidgets('clusters the points of a layer and zooms in on a tap', (
+      tester,
+    ) async {
+      final map = await pumpMap(
+        tester,
+        options: offlineOptions(zoom: 10),
+        layers: [
+          CircleLayer(
+            id: 'points',
+            points: [
+              for (var i = 0; i < 3; i++)
+                Feature(geometry: Point(Geographic(lon: i * 0.001, lat: 0))),
+            ],
+            cluster: const LayerCluster(),
+          ),
+        ],
+      );
+      expect(map.style.layers['points-cluster'], isA<CircleStyleLayer>());
+      expect(map.style.layers['points-cluster-count'], isA<SymbolStyleLayer>());
+      final features = await map.waitForFeatures(
+        map.center,
+        (features) => features.any((f) => f.properties['cluster'] == true),
+        layerIds: ['points-cluster'],
+      );
+      final clusterId = (features.first.properties['cluster_id']! as num)
+          .toInt();
+      final zoom = await map.controller.getClusterExpansionZoom(
+        'points',
+        clusterId,
+      );
+      expect(zoom, greaterThan(10));
+
+      // A tap on the cluster zooms in to where it breaks up.
+      await tester.tapAt(map.toGlobal(map.center));
+      await map.waitForCamera((camera) => (camera.zoom - zoom).abs() < 0.01);
+    });
+
     testWidgets('updates a changed layer in place and keeps the order', (
       tester,
     ) async {

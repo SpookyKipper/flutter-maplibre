@@ -113,6 +113,9 @@ export 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
         LayerAnchorBelow,
         LayerAnchorBottom,
         LayerAnchorTop,
+        LayerCluster,
+        LayerClusterCallback,
+        LayerClusterEvent,
         LayerFeatureCallback,
         LayerFeatureEvent,
         LightAnchor,
@@ -289,6 +292,8 @@ export 'src/location/user_location.dart'
     show UserLocation, UserLocationTracking;
 export 'src/location/user_location_layer.dart' show UserLocationLayer;
 export 'src/location/user_location_style.dart' show UserLocationStyle;
+export 'src/marker_cluster.dart'
+    show MarkerCluster, MarkerClusterBuilder, WidgetLayerCluster;
 export 'src/ui/map_align.dart' show MapAlign, MapAlignItem;
 export 'src/ui/map_compass.dart' show MapCompass;
 export 'src/ui/map_control_buttons.dart' show MapControlButtons;

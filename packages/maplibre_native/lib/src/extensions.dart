@@ -207,10 +207,15 @@ extension GeographicExt on Geographic {
 
 /// Extension methods for the [GeoBox] class.
 extension GeoBoxExt on GeoBox {
-  /// These bounds in the C API.
+  /// These bounds in the C API. Bounds across the antimeridian
+  /// ([GeoBox.spansAntimeridian]) get an east beyond 180, as the C API
+  /// takes no east less than the west.
   mln.LatLngBounds toMln() => mln.LatLngBounds(
     southwest: mln.LatLng(latitude: south, longitude: west),
-    northeast: mln.LatLng(latitude: north, longitude: east),
+    northeast: mln.LatLng(
+      latitude: north,
+      longitude: spansAntimeridian ? east + 360 : east,
+    ),
   );
 }
 

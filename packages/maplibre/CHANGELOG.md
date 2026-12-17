@@ -55,6 +55,11 @@
   sprites and other resources of maps from Dart, by URL prefix, also on
   custom schemes such as `app://`
   ([#610](https://github.com/maplibre/flutter-maplibre/issues/610)).
+- `MarkerLayer.cluster` and `CircleLayer.cluster` (`LayerCluster`) group
+  close points into clusters drawn as circles with their count, and
+  `WidgetLayer.cluster` (`WidgetLayerCluster`, `MarkerCluster`) groups close
+  widget markers; a tap on a cluster zooms in
+  ([#612](https://github.com/maplibre/flutter-maplibre/issues/612)).
 - `Expression.evaluate` computes an expression for a zoom level, a feature
   and its state without a map, such as for a legend
   ([#666](https://github.com/maplibre/flutter-maplibre/issues/666)).

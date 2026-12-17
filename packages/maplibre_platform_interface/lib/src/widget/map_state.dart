@@ -243,10 +243,18 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     bool Function(Layer layer) include,
     String context, {
     bool Function(StyleLayer layer)? includeStyle,
+    bool clusters = false,
   }) async {
     final entries = <String, AnnotationEntry>{
       for (final entry in _annotations.entries)
         if (include(entry.layer)) entry.id: entry,
+    };
+    final clusterLayerIds = {
+      if (clusters)
+        for (final entry in _annotations.entries)
+          if (entry.layer.cluster != null)
+            for (final id in entry.clusterLayerIds)
+              if (_annotations.ownsLayer(id)) id,
     };
     final styleLayerIds = {
       if (includeStyle != null)
@@ -254,12 +262,14 @@ abstract class MapLibreMapState extends State<MapLibreMap>
           if (includeStyle(layer) && !_annotations.ownsLayer(layer.id))
             layer.id,
     };
-    if (entries.isEmpty && styleLayerIds.isEmpty) return const _Hits();
+    if (entries.isEmpty && styleLayerIds.isEmpty && clusterLayerIds.isEmpty) {
+      return const _Hits();
+    }
     final List<RenderedFeature> features;
     try {
       features = await queryRenderedFeatures(
         geometry,
-        layerIds: [...entries.keys, ...styleLayerIds],
+        layerIds: [...entries.keys, ...clusterLayerIds, ...styleLayerIds],
       );
     } on Object catch (error, stack) {
       _reportError(error, stack, context);
@@ -268,6 +278,7 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     if (!mounted) return null;
     return _Hits(
       layers: _layerHits(features, entries, include),
+      clusters: _clusterHits(features, clusterLayerIds),
       styleLayers: [
         for (final feature in features)
           if (styleLayerIds.contains(feature.layerId)) feature,
@@ -313,6 +324,28 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     return hits;
   }
 
+  /// The clusters of [features] of the layers of [MapLibreMap.layers], by
+  /// the ids of their style layers in [clusterLayerIds], topmost first.
+  List<_ClusterHit> _clusterHits(
+    List<RenderedFeature> features,
+    Set<String> clusterLayerIds,
+  ) {
+    if (clusterLayerIds.isEmpty) return const [];
+    final order = <String, int>{
+      for (final (index, layer)
+          in (style?.layers ?? const <StyleLayer>[]).indexed)
+        layer.id: index,
+    };
+    return [
+      for (final feature in features)
+        if (feature.layerId case final layerId?
+            when clusterLayerIds.contains(layerId))
+          if (_annotations.clusterEntryOf(layerId) case final entry?
+              when entry.mounted && feature.properties['cluster_id'] is num)
+            _ClusterHit(entry, order[layerId] ?? -1, feature),
+    ];
+  }
+
   /// Of [hits], the one of the topmost layer, and of its points the nearest
   /// to [center].
   _LayerHit? _topmost(List<_LayerHit> hits, Offset center) {
@@ -334,9 +367,11 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     return nearest;
   }
 
-  /// Whether a layer of [MapLibreMap.layers] reports taps on its features.
-  bool get _layersClickable =>
-      effectiveWidget.layers.any((layer) => layer.onClick != null);
+  /// Whether a layer of [MapLibreMap.layers] reports taps on its features
+  /// or clusters.
+  bool get _layersClickable => effectiveWidget.layers.any(
+    (layer) => layer.onClick != null || layer.cluster != null,
+  );
 
   /// Whether a layer of [StyleController.layers] reports taps on its
   /// features.
@@ -362,26 +397,34 @@ abstract class MapLibreMapState extends State<MapLibreMap>
       clickable,
       context,
       includeStyle: _styleClickable,
+      clusters: true,
     );
     if (hits == null) return;
     var layerHits = hits.layers;
+    var clusterHits = hits.clusters;
     // Only annotation layers take taps next to their features, like drags.
-    if (layerHits.isEmpty && _layersClickable) {
-      layerHits =
-          (await _queryLayers(
-            .rect(
-              Rect.fromCenter(
-                center: event.screenPoint,
-                width: _grabSize,
-                height: _grabSize,
-              ),
-            ),
-            clickable,
-            context,
-          ))?.layers ??
-          const [];
+    if (layerHits.isEmpty && clusterHits.isEmpty && _layersClickable) {
+      final near = await _queryLayers(
+        .rect(
+          Rect.fromCenter(
+            center: event.screenPoint,
+            width: _grabSize,
+            height: _grabSize,
+          ),
+        ),
+        clickable,
+        context,
+        clusters: true,
+      );
+      layerHits = near?.layers ?? const [];
+      clusterHits = near?.clusters ?? const [];
     }
-    if (_topmost(layerHits, event.screenPoint) case final hit?) {
+    final hit = _topmost(layerHits, event.screenPoint);
+    final cluster = _topmostCluster(clusterHits);
+    // A cluster draws above the points of its layer.
+    if (cluster != null && (hit == null || cluster.drawIndex > hit.drawIndex)) {
+      await _emitClusterClick(cluster, event);
+    } else if (hit != null) {
       _emitLayerEvent(hit, event, _layerOf(hit.entry)?.onClick);
     }
     for (final (layer, feature) in _topmostPerStyleLayer(
@@ -389,6 +432,52 @@ abstract class MapLibreMapState extends State<MapLibreMap>
       _styleClickable,
     )) {
       _emitStyleLayerEvent(layer, layer.onClick, feature, event);
+    }
+  }
+
+  /// Of [hits], the cluster drawn on top.
+  static _ClusterHit? _topmostCluster(List<_ClusterHit> hits) {
+    _ClusterHit? top;
+    for (final hit in hits) {
+      if (top == null || hit.drawIndex > top.drawIndex) top = hit;
+    }
+    return top;
+  }
+
+  /// Reports a tap on the cluster of [hit] to [LayerCluster.onClick], or
+  /// zooms in to where the cluster breaks up.
+  Future<void> _emitClusterClick(
+    _ClusterHit hit,
+    MapEventUserInput input,
+  ) async {
+    final cluster = _layerOf(hit.entry)?.cluster;
+    if (cluster == null) return;
+    final feature = hit.feature;
+    final event = LayerClusterEvent(
+      sourceId: hit.entry.id,
+      clusterId: (feature.properties['cluster_id']! as num).toInt(),
+      pointCount: switch (feature.properties['point_count']) {
+        final num count => count.toInt(),
+        _ => 0,
+      },
+      center: switch (feature.geometry) {
+        Point(:final position) => Geographic.from(position),
+        _ => input.point,
+      },
+      feature: feature,
+      point: input.point,
+      screenPoint: input.screenPoint,
+    );
+    try {
+      if (cluster.onClick case final onClick?) return onClick(event);
+      final zoom = await getClusterExpansionZoom(
+        event.sourceId,
+        event.clusterId,
+      );
+      if (!mounted) return;
+      await animateCamera(.position(center: event.center, zoom: zoom));
+    } on Object catch (error, stack) {
+      _reportError(error, stack, 'while handling a tap on a cluster');
     }
   }
 
@@ -1145,13 +1234,34 @@ const _grabSize = 24.0;
 
 /// What a query found.
 class _Hits {
-  const _Hits({this.layers = const [], this.styleLayers = const []});
+  const _Hits({
+    this.layers = const [],
+    this.clusters = const [],
+    this.styleLayers = const [],
+  });
 
   /// The features of [MapLibreMap.layers].
   final List<_LayerHit> layers;
 
+  /// The clusters of [MapLibreMap.layers], topmost first.
+  final List<_ClusterHit> clusters;
+
   /// The features of style layers, topmost first.
   final List<RenderedFeature> styleLayers;
+}
+
+/// A cluster of a layer of [MapLibreMap.layers] that a query found.
+class _ClusterHit {
+  const _ClusterHit(this.entry, this.drawIndex, this.feature);
+
+  /// The layer of the cluster.
+  final AnnotationEntry entry;
+
+  /// The position of the cluster's style layer, from the bottom.
+  final int drawIndex;
+
+  /// The cluster, with its `cluster_id` and `point_count`.
+  final RenderedFeature feature;
 }
 
 /// A feature of [MapLibreMap.layers] that a query found.

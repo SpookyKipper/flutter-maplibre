@@ -818,10 +818,22 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
 /// The map's member of the gesture arena: hands the pointers that go down on
 /// the map to the recognizer, claims them once the map's gesture starts,
 /// and takes them back from the recognizer when another member wins.
+///
+/// The release of a pointer whose arena is still open waits until the
+/// arena decides: the recognizer gets it if the map wins, and a cancel if
+/// another member does. So a tap on a widget over the map that shares the
+/// pointers with it, such as a cluster of a widget layer, is no tap of the
+/// map, while a drag that starts on the widget still pans the map.
 class _MapPointerRecognizer extends OneSequenceGestureRecognizer {
   _MapPointerRecognizer({super.debugOwner});
 
   _MapGestureDetectorState? detector;
+
+  /// The pointers whose arena the map won while they are down.
+  final _accepted = <int>{};
+
+  /// The releases that wait for the arena of their pointer.
+  final _releases = <int, PointerUpEvent>{};
 
   @override
   bool isPointerAllowed(PointerDownEvent event) =>
@@ -840,9 +852,14 @@ class _MapPointerRecognizer extends OneSequenceGestureRecognizer {
       case PointerMoveEvent():
         detector?._onPointerMove(event);
       case PointerUpEvent():
-        detector?._onPointerUp(event);
         stopTrackingPointer(event.pointer);
+        if (_accepted.remove(event.pointer)) {
+          detector?._onPointerUp(event);
+        } else {
+          _releases[event.pointer] = event;
+        }
       case PointerCancelEvent():
+        _accepted.remove(event.pointer);
         detector?._cancelPointer(event.pointer);
         stopTrackingPointer(event.pointer);
     }
@@ -852,10 +869,19 @@ class _MapPointerRecognizer extends OneSequenceGestureRecognizer {
   void claim() => resolve(GestureDisposition.accepted);
 
   @override
-  void acceptGesture(int pointer) {}
+  void acceptGesture(int pointer) {
+    final release = _releases.remove(pointer);
+    if (release != null) {
+      detector?._onPointerUp(release);
+    } else if (detector?._pointers.containsKey(pointer) ?? false) {
+      _accepted.add(pointer);
+    }
+  }
 
   @override
   void rejectGesture(int pointer) {
+    _accepted.remove(pointer);
+    _releases.remove(pointer);
     detector?._cancelPointer(pointer);
     stopTrackingPointer(pointer);
   }

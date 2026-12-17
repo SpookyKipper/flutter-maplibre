@@ -38,14 +38,17 @@ void main() {
     WidgetTester tester,
     List<Marker> markers, {
     Offset Function(Geographic)? projection,
+    WidgetLayerCluster? cluster,
+    double zoom = 0,
+    MockMapController? mapController,
   }) async {
-    const camera = CameraPosition(
-      center: Geographic(lon: 0, lat: 0),
-      zoom: 0,
+    final camera = CameraPosition(
+      center: const Geographic(lon: 0, lat: 0),
+      zoom: zoom,
       bearing: 0,
       pitch: 0,
     );
-    final controller = MockMapController();
+    final controller = mapController ?? MockMapController();
     when(controller.getCamera).thenReturn(camera);
     when(() => controller.toScreenLocations(any())).thenAnswer(
       (invocation) =>
@@ -57,7 +60,7 @@ void main() {
       App(
         camera: camera,
         controller: controller,
-        children: [WidgetLayer(markers: markers)],
+        children: [WidgetLayer(markers: markers, cluster: cluster)],
       ),
     );
   }
@@ -294,7 +297,147 @@ void main() {
       expect(after.firstName, 'second');
     });
   });
+
+  group('WidgetLayer.cluster', () {
+    Marker at(double lon, double lat, int id) => Marker(
+      point: Geographic(lon: lon, lat: lat),
+      size: const Size.square(20),
+      child: SizedBox.square(key: ValueKey('marker $id'), dimension: 20),
+    );
+
+    testWidgets('shows markers close together as one cluster', (tester) async {
+      await pumpLayer(
+        tester,
+        [at(0, 0, 1), at(3, 0, 2), at(0, 4, 3), at(10, 0, 4)],
+        projection: _projection(scale: 10),
+        cluster: const WidgetLayerCluster(builder: _clusterBuilder),
+      );
+      expect(find.text('cluster 3'), findsOneWidget);
+      for (final id in [1, 2, 3]) {
+        expect(find.byKey(ValueKey('marker $id')), findsNothing);
+      }
+      expect(find.byKey(const ValueKey('marker 4')), findsOneWidget);
+      // At the center of its markers on the screen, (210, 287).
+      expect(
+        tester.getCenter(find.text('cluster 3')),
+        offsetMoreOrLessEquals(const Offset(210, 300 - 40 / 3), epsilon: 1),
+      );
+    });
+
+    testWidgets('shows every marker from maxZoom on', (tester) async {
+      await pumpLayer(
+        tester,
+        [at(0, 0, 1), at(1, 0, 2)],
+        projection: _projection(scale: 10),
+        zoom: 10,
+        cluster: const WidgetLayerCluster(
+          builder: _clusterBuilder,
+          maxZoom: 10,
+        ),
+      );
+      expect(find.textContaining('cluster'), findsNothing);
+      expect(find.byKey(const ValueKey('marker 1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('marker 2')), findsOneWidget);
+    });
+
+    testWidgets('leaves out a cluster outside of the map', (tester) async {
+      await pumpLayer(
+        tester,
+        [at(-100, 0, 1), at(-101, 0, 2)],
+        projection: _projection(scale: 10),
+        cluster: const WidgetLayerCluster(builder: _clusterBuilder),
+      );
+      expect(find.textContaining('cluster'), findsNothing);
+    });
+
+    testWidgets('a tap calls onClick with the cluster', (tester) async {
+      final tapped = <MarkerCluster>[];
+      final markers = [at(0, 0, 1), at(2, 2, 2)];
+      await pumpLayer(
+        tester,
+        markers,
+        projection: _projection(scale: 10),
+        cluster: WidgetLayerCluster(
+          builder: _clusterBuilder,
+          onClick: tapped.add,
+        ),
+      );
+      await tester.tap(find.text('cluster 2'));
+      expect(tapped, hasLength(1));
+      final cluster = tapped.single;
+      expect(cluster.markers, markers);
+      expect(cluster.count, 2);
+      expect(cluster.point, const Geographic(lon: 1, lat: 1));
+      expect(
+        cluster.bounds,
+        const GeoBox(west: 0, south: 0, east: 2, north: 2),
+      );
+    });
+
+    testWidgets('a tap fits the camera to the cluster by default', (
+      tester,
+    ) async {
+      final controller = MockMapController();
+      registerFallbackValue(const CameraUpdate.position());
+      when(() => controller.animateCamera(any()))
+          .thenAnswer((_) async => CameraAnimationResult.completed);
+      await pumpLayer(
+        tester,
+        [at(0, 0, 1), at(2, 2, 2), at(0, 0, 3)],
+        projection: _projection(scale: 10),
+        mapController: controller,
+        cluster: const WidgetLayerCluster(builder: _clusterBuilder),
+      );
+      await tester.tap(find.text('cluster 3'));
+      final update =
+          verify(() => controller.animateCamera(captureAny())).captured.single
+              as CameraUpdateBounds;
+      expect(update.bounds, const GeoBox(west: 0, south: 0, east: 2, north: 2));
+    });
+
+    testWidgets('a tap zooms in on markers at one location by default', (
+      tester,
+    ) async {
+      final controller = MockMapController();
+      registerFallbackValue(const CameraUpdate.position());
+      when(() => controller.animateCamera(any()))
+          .thenAnswer((_) async => CameraAnimationResult.completed);
+      await pumpLayer(
+        tester,
+        [at(1, 1, 1), at(1, 1, 2)],
+        projection: _projection(scale: 10),
+        mapController: controller,
+        zoom: 3,
+        cluster: const WidgetLayerCluster(builder: _clusterBuilder),
+      );
+      await tester.tap(find.text('cluster 2'));
+      final update =
+          verify(() => controller.animateCamera(captureAny())).captured.single
+              as CameraUpdatePosition;
+      expect(update.center, const Geographic(lon: 1, lat: 1));
+      expect(update.zoom, 5);
+    });
+
+    testWidgets('shows the default cluster widget', (tester) async {
+      await pumpLayer(
+        tester,
+        [at(0, 0, 1), at(1, 0, 2)],
+        projection: _projection(scale: 10),
+        cluster: const WidgetLayerCluster(),
+      );
+      expect(find.text('2'), findsOneWidget);
+      expect(
+        tester.getSize(
+          find.ancestor(of: find.text('2'), matching: find.byType(Positioned)),
+        ),
+        const Size.square(40),
+      );
+    });
+  });
 }
+
+Widget _clusterBuilder(BuildContext context, MarkerCluster cluster) =>
+    Text('cluster ${cluster.count}');
 
 class _Stateful extends StatefulWidget {
   const _Stateful(this.name);

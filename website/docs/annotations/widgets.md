@@ -71,6 +71,34 @@ or one whose `size` lies wholly outside of the map, leaves the widget tree
 and loses its state until it shows again. Set `size` to the size of the
 widget, so that the layer keeps every widget that is partly on the map.
 
+## Clusters
+
+With `cluster`, the `WidgetLayer` shows widgets that are close together on
+the screen as one widget, built by `builder` for a `MarkerCluster` with its
+`markers`, `count`, center `point` and `bounds`. The layer groups them again
+whenever the camera moves. A tap on a cluster moves the camera to show its
+markers, or calls `onClick` instead; a drag that starts on it pans the map.
+
+```dart
+WidgetLayer(
+  markers: markers,
+  cluster: WidgetLayerCluster(
+    radius: 60, // logical pixels between the markers
+    maxZoom: 14, // every marker shows on its own from here on
+    size: const Size.square(40), // the size of the cluster widget
+    builder: (context, cluster) => CircleAvatar(
+      child: Text('${cluster.count}'),
+    ),
+  ),
+)
+```
+
+Without a `builder`, a cluster is a blue circle with the number of its
+markers. A marker in a cluster leaves the widget tree, like a marker
+outside of the map. For many markers that don't need to be widgets, a
+[clustered `MarkerLayer`](index.md#clusters) draws them with the map's
+style layers instead.
+
 ## Update
 
 To add, remove or alter annotation layers, just use `setState()` like you'd do

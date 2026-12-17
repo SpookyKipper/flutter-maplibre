@@ -18,6 +18,7 @@ class CircleLayer extends Layer<Feature<Point>> {
     this.strokeWidth = const .literal(0),
     this.strokeColor = const .literal(Color(0xFF000000)),
     this.strokeOpacity = const .literal(1),
+    this.cluster,
     super.id,
     super.anchor,
     super.minZoom = 0,
@@ -54,6 +55,18 @@ class CircleLayer extends Layer<Feature<Point>> {
   /// The opacity of the circle's stroke, on top of the alpha of [strokeColor].
   /// Defaults to 1.
   final Expression<num> strokeOpacity;
+
+  /// Groups the points that are close together on the screen into
+  /// clusters, which show as circles with the number of their points.
+  ///
+  /// ```dart
+  /// CircleLayer(
+  ///   points: points,
+  ///   cluster: const LayerCluster(radius: 40),
+  /// )
+  /// ```
+  @override
+  final LayerCluster? cluster;
 
   @override
   StyleLayer createStyleLayer({required String id, required String sourceId}) =>

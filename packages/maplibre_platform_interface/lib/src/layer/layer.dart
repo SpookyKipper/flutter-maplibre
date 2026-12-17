@@ -129,6 +129,11 @@ abstract class Layer<G extends Feature<Geometry>> {
   /// to the style for it. Null by default.
   MarkerIcon? get icon => null;
 
+  /// Groups the points of the layer that are close together on the screen
+  /// into clusters, or null to show every point. Null by default; layers of
+  /// points, such as `MarkerLayer` and `CircleLayer`, take one.
+  LayerCluster? get cluster => null;
+
   /// Creates the style layer of this layer, with the id [id], on the GeoJSON
   /// source [sourceId] that holds [list].
   StyleLayer createStyleLayer({required String id, required String sourceId});
@@ -142,6 +147,7 @@ abstract class Layer<G extends Feature<Geometry>> {
           id == other.id &&
           anchor == other.anchor &&
           icon == other.icon &&
+          cluster == other.cluster &&
           minZoom == other.minZoom &&
           maxZoom == other.maxZoom &&
           draggable == other.draggable &&
@@ -152,6 +158,7 @@ abstract class Layer<G extends Feature<Geometry>> {
     id,
     anchor,
     icon,
+    cluster,
     minZoom,
     maxZoom,
     list,

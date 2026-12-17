@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_native/src/gestures/map_gesture_detector.dart';
@@ -65,6 +66,24 @@ class _Recognizer implements MapGestureTarget {
 }
 
 const _center = Offset(400, 300);
+
+/// A widget that takes the pointers on it and shares them with the widgets
+/// behind it, like a cluster of `WidgetLayer`.
+class _SharedPointer extends SingleChildRenderObjectWidget {
+  const _SharedPointer({required super.child});
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      _SharedPointerRender();
+}
+
+class _SharedPointerRender extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    super.hitTest(result, position: position);
+    return false;
+  }
+}
 
 void main() {
   late mln.RuntimeHandle runtime;
@@ -301,6 +320,86 @@ void main() {
       );
       await dragUp(tester);
       expect(scrolled(tester), greaterThan(0));
+    });
+  });
+
+  group('shared overlays', () {
+    late int overlayTaps;
+
+    /// A tappable widget at the center of the map that shares its pointers
+    /// with the map.
+    Widget withOverlay(Widget map) => Stack(
+      children: [
+        map,
+        Positioned.fromRect(
+          rect: Rect.fromCenter(center: _center, width: 40, height: 40),
+          child: _SharedPointer(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => overlayTaps++,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    setUp(() => overlayTaps = 0);
+
+    testWidgets('a tap on the overlay is no tap of the map', (tester) async {
+      await pumpMap(tester, around: withOverlay);
+      await click(tester);
+      recognizer.wait(1000);
+      await tester.pump();
+      expect(overlayTaps, 1);
+      expect(events, isEmpty);
+      expect(recognizer.inputs.whereType<mln.GestureInputPointerUp>(), isEmpty);
+      expect(
+        recognizer.inputs.whereType<mln.GestureInputPointerCancel>(),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('a double tap on the overlay does not zoom the map', (
+      tester,
+    ) async {
+      await pumpMap(tester, around: withOverlay);
+      await click(tester);
+      await click(tester);
+      recognizer.wait(1000);
+      await tester.pump();
+      expect(overlayTaps, 2);
+      expect(events, isEmpty);
+      expect(recognizer.deltas, isEmpty);
+    });
+
+    testWidgets('a drag that starts on the overlay pans the map', (
+      tester,
+    ) async {
+      await pumpMap(tester, around: withOverlay);
+      final touch = await tester.startGesture(_center);
+      for (var i = 0; i < 10; i++) {
+        recognizer.wait(16);
+        await touch.moveBy(const Offset(10, 0));
+      }
+      expect(recognizer.results.last.pointerGestureActive, isTrue);
+      await touch.up();
+      recognizer.wait(1000);
+      await tester.pump();
+      expect(overlayTaps, 0);
+      expect(
+        recognizer.inputs.whereType<mln.GestureInputPointerUp>(),
+        hasLength(1),
+      );
+      expect(events, isEmpty);
+    });
+
+    testWidgets('a tap beside the overlay is a click', (tester) async {
+      await pumpMap(tester, around: withOverlay);
+      await tester.tapAt(_center + const Offset(100, 0));
+      recognizer.wait(1000);
+      expect(overlayTaps, 0);
+      expect(events.single, isA<MapEventClick>());
     });
   });
 }
