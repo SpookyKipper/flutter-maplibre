@@ -7,6 +7,7 @@ import 'package:maplibre_example/events_page.dart';
 import 'package:maplibre_example/features_query_page.dart';
 import 'package:maplibre_example/gestures_page.dart';
 import 'package:maplibre_example/layers_circle_page.dart';
+import 'package:maplibre_example/layers_cluster_page.dart';
 import 'package:maplibre_example/layers_drag_page.dart';
 import 'package:maplibre_example/layers_hover_page.dart';
 import 'package:maplibre_example/layers_marker_page.dart';
@@ -179,6 +180,11 @@ class MenuPage extends StatelessWidget {
                           label: 'Markers',
                           iconData: Icons.location_on,
                           location: LayersMarkerPage.location,
+                        ),
+                        ItemCard(
+                          label: 'Clusters',
+                          iconData: Icons.bubble_chart,
+                          location: LayersClusterPage.location,
                         ),
                         ItemCard(
                           label: 'Drag Features',

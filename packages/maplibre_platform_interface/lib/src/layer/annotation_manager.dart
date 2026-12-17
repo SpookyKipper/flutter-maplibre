@@ -48,6 +48,20 @@ class AnnotationEntry {
   /// The style layer on the current style, if it has been added.
   StyleLayer? _styleLayer;
 
+  /// The style layers of the clusters of [Layer.cluster] on the current
+  /// style that have been added, by id.
+  final _clusterLayers = <String, StyleLayer>{};
+
+  /// The ids of the style layers that draw the clusters of [Layer.cluster]:
+  /// the circles, then the labels above them.
+  List<String> get clusterLayerIds => clusterLayerIdsOf(id);
+
+  /// The ids of the style layers that draw the clusters of the layer [id].
+  static List<String> clusterLayerIdsOf(String id) => [
+    '$id-cluster',
+    '$id-cluster-count',
+  ];
+
   /// The anchor layer that was missing when debug builds last warned.
   String? _warnedAnchor;
 
@@ -130,7 +144,18 @@ class AnnotationManager implements StyleOwner {
   @override
   bool ownsLayer(String id) =>
       (id == _FeatureDrag.layerId && _drag != null) ||
-      this[id]?._styleLayer != null;
+      this[id]?._styleLayer != null ||
+      _entries.any((entry) => entry._clusterLayers.containsKey(id));
+
+  /// The layer whose clusters the style layer [id] draws, or null.
+  AnnotationEntry? clusterEntryOf(String id) {
+    for (final entry in _entries) {
+      if (entry.layer.cluster != null && entry.clusterLayerIds.contains(id)) {
+        return entry;
+      }
+    }
+    return null;
+  }
 
   @override
   bool ownsSource(String id) => this[id]?._onStyle ?? false;
@@ -162,14 +187,15 @@ class AnnotationManager implements StyleOwner {
     setStyleOwner(style, this);
     _apply(() {
       for (final entry in _entries) {
-        if (_clashes(entry.id, style) != null && entry.layer.id == null) {
+        if (_clashes(entry.id, style, entry.layer) != null &&
+            entry.layer.id == null) {
           // A generated id that the style uses gets another number.
           final taken = {for (final other in _entries) other.id};
           entry._id = _generateId(entry.layer, taken, const []);
         }
         // The style keeps a layer or source of the same id, until another
         // style loads.
-        if (_clashes(entry.id, style) case final error?) {
+        if (_clashes(entry.id, style, entry.layer) case final error?) {
           _report(error, StackTrace.current, 'while adding MapLibreMap.layers');
           continue;
         }
@@ -191,21 +217,38 @@ class AnnotationManager implements StyleOwner {
     for (final entry in _entries) {
       entry
         .._onStyle = false
-        .._styleLayer = null;
+        .._styleLayer = null
+        .._clusterLayers.clear();
       // Without a style, nothing shows the old icon any more.
       _showIcon(entry, entry.layer.icon);
     }
     _images.detach();
   }
 
-  /// The error of a [Layer.id] that [style] already uses, or null.
-  static ArgumentError? _clashes(String id, StyleController style) {
+  /// The error of a [Layer.id] that [style] already uses for [layer], or
+  /// null. The style layers of the clusters of [layer] count too.
+  static ArgumentError? _clashes(
+    String id,
+    StyleController style,
+    Layer layer,
+  ) {
     if (style.layers[id] != null) {
       return ArgumentError.value(
         id,
         'Layer.id',
         'The style already has a layer with this id',
       );
+    }
+    if (layer.cluster != null) {
+      for (final clusterId in AnnotationEntry.clusterLayerIdsOf(id)) {
+        if (style.layers[clusterId] != null) {
+          return ArgumentError.value(
+            id,
+            'Layer.id',
+            'The style already has the layer "$clusterId" for the clusters',
+          );
+        }
+      }
     }
     if (style.sources[id] != null) {
       return ArgumentError.value(
@@ -299,7 +342,7 @@ class AnnotationManager implements StyleOwner {
     for (final (index, layer) in layers.indexed) {
       if (matches[index] != null) continue;
       final id = switch (layer.id) {
-        final id? => _checkId(id, taken, removed),
+        final id? => _checkId(id, layer, taken, removed),
         null => _generateId(layer, taken, removed),
       };
       taken.add(id);
@@ -332,7 +375,12 @@ class AnnotationManager implements StyleOwner {
   /// Returns [id], the [Layer.id] of a new layer, or throws an
   /// [ArgumentError] if it is reserved, [taken] by another layer, or used by
   /// the style other than by a [removed] layer.
-  String _checkId(String id, Set<String> taken, List<AnnotationEntry> removed) {
+  String _checkId(
+    String id,
+    Layer layer,
+    Set<String> taken,
+    List<AnnotationEntry> removed,
+  ) {
     if (taken.contains(id)) {
       throw ArgumentError.value(
         id,
@@ -348,7 +396,7 @@ class AnnotationManager implements StyleOwner {
       );
     }
     if (_style case final style? when !_isOwn(id, removed)) {
-      if (_clashes(id, style) case final error?) throw error;
+      if (_clashes(id, style, layer) case final error?) throw error;
     }
     return id;
   }
@@ -384,7 +432,7 @@ class AnnotationManager implements StyleOwner {
       final count = _idCounters[type] = (_idCounters[type] ?? 0) + 1;
       final id = 'maplibre-$type-$count';
       if (taken.contains(id) || _isOwn(id, removed)) continue;
-      if (style != null && _clashes(id, style) != null) continue;
+      if (style != null && _clashes(id, style, layer) != null) continue;
       return id;
     }
   }
@@ -410,11 +458,32 @@ class AnnotationManager implements StyleOwner {
     final style = _style;
     if (style == null || !entry._onStyle) return;
     entry._onStyle = false;
+    _removeStyleLayers(entry, style);
+    unawaited(style.sources.remove(entry.id));
+  }
+
+  /// Removes the style layer of [entry] and those of its clusters from
+  /// [style].
+  void _removeStyleLayers(AnnotationEntry entry, StyleController style) {
+    for (final id in entry._clusterLayers.keys) {
+      unawaited(style.layers.remove(id));
+    }
+    entry._clusterLayers.clear();
     if (entry._styleLayer != null) {
       unawaited(style.layers.remove(entry.id));
       entry._styleLayer = null;
     }
+  }
+
+  /// Adds the source of [entry] again, with its new cluster options, which
+  /// a source can't change. Its style layers go with the old source, and
+  /// [_place] adds them again.
+  void _replaceSource(AnnotationEntry entry, StyleController style) {
+    if (identical(_drag?.entry, entry)) _finishDrag();
+    _removeStyleLayers(entry, style);
     unawaited(style.sources.remove(entry.id));
+    unawaited(style.sources.add(_sourceOf(entry)));
+    entry._features = List.of(entry.layer.list);
   }
 
   /// Brings [entry] to [layer], its new definition.
@@ -426,6 +495,10 @@ class AnnotationManager implements StyleOwner {
     final style = _style;
     if (style == null || !entry._onStyle) {
       if (!sameFeatures) entry._features = List.of(layer.list);
+      return;
+    }
+    if (layer.cluster?.source != old.cluster?.source) {
+      _replaceSource(entry, style);
       return;
     }
     // Only re-serialise a source whose features actually changed. Building
@@ -456,6 +529,11 @@ class AnnotationManager implements StyleOwner {
   /// Brings the style layer of [entry], if it has one, and the overlay of
   /// its drag to its definition.
   void _refreshStyleLayer(AnnotationEntry entry) {
+    if (entry._clusterLayers.isNotEmpty) {
+      for (final next in _createClusterLayers(entry)) {
+        entry._clusterLayers[next.id]?.updateFrom(next);
+      }
+    }
     if (entry._styleLayer == null) return;
     _updateStyleLayer(entry);
     if (_drag case final drag? when identical(drag.entry, entry)) {
@@ -532,6 +610,14 @@ class AnnotationManager implements StyleOwner {
   StyleLayer _createStyleLayer(AnnotationEntry entry) {
     final layer = entry.layer;
     final styleLayer = layer.createStyleLayer(id: entry.id, sourceId: entry.id);
+    if (layer.cluster != null) {
+      // The clusters have style layers of their own.
+      final unclustered = Expression.has('point_count').not();
+      final own = styleLayer.filter;
+      styleLayer.filter = own == null
+          ? unclustered
+          : Expression.all([own, unclustered]);
+    }
     if ((entry._shownIcon, styleLayer) case (
       final icon?,
       final SymbolStyleLayer symbol,
@@ -553,8 +639,27 @@ class AnnotationManager implements StyleOwner {
     return true;
   }
 
-  static GeoJsonSource _sourceOf(AnnotationEntry entry) =>
-      GeoJsonSource.data(id: entry.id, data: _dataOf(entry.layer));
+  /// The style layers of the clusters of [entry], in the order of
+  /// [AnnotationEntry.clusterLayerIds].
+  static List<StyleLayer> _createClusterLayers(AnnotationEntry entry) {
+    final layer = entry.layer;
+    final cluster = layer.cluster;
+    if (cluster == null) return const [];
+    final [circleId, textId] = entry.clusterLayerIds;
+    return cluster.createStyleLayers(
+      circleId: circleId,
+      textId: textId,
+      sourceId: entry.id,
+      minZoom: layer.minZoom,
+      maxZoom: layer.maxZoom,
+    );
+  }
+
+  static GeoJsonSource _sourceOf(AnnotationEntry entry) => GeoJsonSource.data(
+    id: entry.id,
+    data: _dataOf(entry.layer),
+    cluster: entry.layer.cluster?.source,
+  );
 
   static GeoJsonData _dataOf(Layer layer) {
     if (!layer.interactive) {
@@ -580,21 +685,43 @@ class AnnotationManager implements StyleOwner {
   void _place() {
     final style = _style;
     if (style == null) return;
-    final own = {for (final entry in _entries) entry.id};
+    final own = {
+      for (final entry in _entries) ...[
+        entry.id,
+        if (entry.layer.cluster != null) ...entry.clusterLayerIds,
+      ],
+    };
     final onStyle = {
       for (final entry in _entries)
         if (entry._onStyle) entry.id: entry,
+    };
+    // The style layers of the clusters, by id, with the layer they belong
+    // to and their place in [AnnotationEntry.clusterLayerIds].
+    final clusterLayers = <String, (AnnotationEntry, int)>{
+      for (final entry in onStyle.values)
+        if (entry.layer.cluster != null)
+          for (final (index, id) in entry.clusterLayerIds.indexed)
+            id: (entry, index),
     };
     final drag = _drag;
     final steps = placeLayers(
       [for (final layer in style.layers) layer.id],
       [
-        for (final entry in onStyle.values)
+        for (final entry in onStyle.values) ...[
           (
             id: entry.id,
             anchor: _anchorOf(entry, style, own),
             added: entry._styleLayer != null,
           ),
+          // The clusters draw right above the points of their layer.
+          if (entry.layer.cluster != null)
+            for (final id in entry.clusterLayerIds)
+              (
+                id: id,
+                anchor: _anchorOf(entry, style, own),
+                added: entry._clusterLayers.containsKey(id),
+              ),
+        ],
       ],
       overlay: drag == null
           ? null
@@ -604,6 +731,13 @@ class AnnotationManager implements StyleOwner {
       switch (step.kind) {
         case PlacementKind.move:
           unawaited(_moveStyleLayer(style, step.id, step.belowLayerId));
+        case PlacementKind.add when clusterLayers.containsKey(step.id):
+          final (entry, index) = clusterLayers[step.id]!;
+          final styleLayer = _createClusterLayers(entry)[index];
+          entry._clusterLayers[step.id] = styleLayer;
+          unawaited(
+            _addClusterLayer(style, entry, styleLayer, step.belowLayerId),
+          );
         case PlacementKind.add:
           final entry = onStyle[step.id]!;
           final styleLayer = entry._styleLayer = _createStyleLayer(entry);
@@ -659,6 +793,27 @@ class AnnotationManager implements StyleOwner {
     } on Object catch (error, stack) {
       // The style took the layer out again.
       if (identical(entry._styleLayer, styleLayer)) entry._styleLayer = null;
+      if (identical(_style, style)) {
+        _report(error, stack, 'while adding MapLibreMap.layers');
+      }
+    }
+  }
+
+  /// Adds [styleLayer], a style layer of the clusters of [entry], to
+  /// [style]. If the map rejects it, the error is reported and the next
+  /// placement adds the layer again.
+  Future<void> _addClusterLayer(
+    StyleController style,
+    AnnotationEntry entry,
+    StyleLayer styleLayer,
+    String? belowLayerId,
+  ) async {
+    try {
+      await style.layers.add(styleLayer, belowLayerId: belowLayerId);
+    } on Object catch (error, stack) {
+      if (identical(entry._clusterLayers[styleLayer.id], styleLayer)) {
+        entry._clusterLayers.remove(styleLayer.id);
+      }
       if (identical(_style, style)) {
         _report(error, stack, 'while adding MapLibreMap.layers');
       }

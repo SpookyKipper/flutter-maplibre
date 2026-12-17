@@ -539,6 +539,17 @@ void main() {
     expect(bounds.width, lessThan(90));
   });
 
+  test('a fit to bounds across the antimeridian zooms in on them', () async {
+    final map = await create();
+    final camera = await map.cameraForArea(
+      mln.CameraFitArea.bounds(
+        const GeoBox(west: 179, south: -1, east: -179, north: 1).toMln(),
+      ),
+    );
+    expect(camera.center!.longitude.abs(), closeTo(180, 1e-6));
+    expect(camera.zoom, greaterThan(5));
+  });
+
   test('bounds around the whole world span it once', () {
     final bounds = const mln.LatLngBounds(
       southwest: mln.LatLng(latitude: -80, longitude: -200),

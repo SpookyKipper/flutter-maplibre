@@ -24,6 +24,7 @@ export 'src/extensions.dart';
 export 'src/gestures/map_gesture_handlers.dart';
 export 'src/layer/layer.dart';
 export 'src/layer/layer_anchor.dart';
+export 'src/layer/layer_cluster.dart';
 export 'src/layer/marker_icon.dart';
 export 'src/logging.dart';
 export 'src/map_controller.dart';
