@@ -176,6 +176,39 @@ void runTests() {
       expect(server.requests.map((r) => r.$2), everyElement(isNull));
     }, skip: kIsWeb);
 
+    testWidgets('serves a style and its GeoJSON on a custom scheme', (
+      tester,
+    ) async {
+      final requests = <(String, MapResourceKind)>[];
+      MapLibreNetwork.resourceProvider = ResourceProvider(
+        routes: const [ResourceRoute(urlPrefix: 'app://')],
+        callback: (request) async {
+          requests.add((request.url, request.kind));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          return switch (request.url) {
+            'app://style.json' => .bytes(
+              utf8.encode(_pointStyle('app://points.geojson')),
+            ),
+            'app://points.geojson' => .bytes(utf8.encode(jsonEncode(_point))),
+            _ => const .notFound(),
+          };
+        },
+      );
+      final map = await pumpMap(
+        tester,
+        options: const MapOptions(style: MapStyle.url('app://style.json')),
+      );
+      await map.waitForFeatures(
+        map.center,
+        (features) => features.isNotEmpty,
+        layerIds: ['points'],
+      );
+      expect(requests, [
+        ('app://style.json', MapResourceKind.style),
+        ('app://points.geojson', MapResourceKind.source),
+      ]);
+    });
+
     testWidgets('requests nothing while offline', (tester) async {
       final server = await _StyleServer.start();
       addTearDown(server.close);

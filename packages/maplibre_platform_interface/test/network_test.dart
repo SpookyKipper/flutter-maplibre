@@ -76,9 +76,129 @@ void main() {
       MapLibreNetwork.offline = true;
       MapLibreNetwork.offline = true;
       expect(changes, 2);
+      final provider = ResourceProvider(
+        callback: (request) => const .passThrough(),
+      );
+      MapLibreNetwork.resourceProvider = provider;
+      MapLibreNetwork.resourceProvider = provider;
+      expect(changes, 3);
       MapLibreNetwork.reset();
-      expect(changes, 4);
+      expect(changes, 6);
       expect(MapLibreNetwork.offline, isFalse);
+      expect(MapLibreNetwork.resourceProvider, isNull);
+    });
+  });
+
+  group('ResourceProvider', () {
+    test('routes compare by value', () {
+      final kinds = <MapResourceKind>{}..addAll([.style, .tile]);
+      expect(
+        const ResourceRoute(urlPrefix: 'app://', kinds: {.tile, .style}),
+        ResourceRoute(urlPrefix: 'app://', kinds: kinds),
+      );
+      expect(
+        const ResourceRoute(
+          urlPrefix: 'app://',
+          kinds: {.tile, .style},
+        ).hashCode,
+        ResourceRoute(urlPrefix: 'app://', kinds: kinds).hashCode,
+      );
+      expect(
+        const ResourceRoute(urlPrefix: 'app://'),
+        isNot(const ResourceRoute(urlPrefix: 'app://', kinds: {.tile})),
+      );
+    });
+
+    test('responses compare by value', () {
+      expect(
+        ResourceResponse.bytes(Uint8List.fromList([1, 2])),
+        ResourceResponse.bytes(Uint8List.fromList([1, 2])),
+      );
+      expect(
+        ResourceResponse.bytes(Uint8List.fromList([1])),
+        isNot(ResourceResponse.bytes(Uint8List.fromList([2]))),
+      );
+      expect(
+        const ResourceResponse.error('a'),
+        const ResourceResponse.error('a'),
+      );
+      expect(
+        const ResourceResponse.notFound(),
+        isNot(const ResourceResponse.noContent()),
+      );
+      expect(
+        const ResourceResponse.passThrough(),
+        const ResourceResponse.passThrough(),
+      );
+    });
+
+    test('provides resources, also asynchronously', () async {
+      final provider = ResourceProvider(
+        routes: const [ResourceRoute(urlPrefix: 'app://')],
+        callback: (request) async {
+          await Future<void>.delayed(Duration.zero);
+          return request.kind == .tile
+              ? .bytes(Uint8List.fromList([1]))
+              : const .notFound();
+        },
+      );
+      expect(
+        await MapLibreNetwork.provideResource(
+          provider,
+          ResourceRequest(url: 'app://1', kind: .tile),
+        ),
+        ResourceResponse.bytes(Uint8List.fromList([1])),
+      );
+      expect(
+        await MapLibreNetwork.provideResource(
+          provider,
+          ResourceRequest(url: 'app://s', kind: .style),
+        ),
+        const ResourceResponse.notFound(),
+      );
+    });
+
+    test('fails a request when the callback throws', () async {
+      final errors = <FlutterErrorDetails>[];
+      final onError = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      addTearDown(() => FlutterError.onError = onError);
+
+      final provider = ResourceProvider(
+        callback: (request) => throw StateError('no ${request.url}'),
+      );
+      expect(
+        await MapLibreNetwork.provideResource(
+          provider,
+          ResourceRequest(url: 'app://s', kind: .style),
+        ),
+        isA<ResourceResponseError>(),
+      );
+      expect(errors.single.exception, isStateError);
+    });
+
+    test('a request asks whether it is cancelled', () {
+      var cancelled = false;
+      final request = ResourceRequest(
+        url: 'app://s',
+        kind: .style,
+        cancelled: () => cancelled,
+      );
+      expect(request.isCancelled, isFalse);
+      cancelled = true;
+      expect(request.isCancelled, isTrue);
+      expect(ResourceRequest(url: 'a', kind: .tile).isCancelled, isFalse);
+    });
+
+    test('routes are unmodifiable', () {
+      final provider = ResourceProvider(
+        callback: (request) => const .passThrough(),
+        routes: const [ResourceRoute(urlPrefix: 'app://')],
+      );
+      expect(
+        () => provider.routes.add(const ResourceRoute()),
+        throwsUnsupportedError,
+      );
     });
   });
 }

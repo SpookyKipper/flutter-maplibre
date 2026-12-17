@@ -4,9 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:maplibre_native/src/extensions.dart';
 import 'package:maplibre_native/src/mln.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
+    as pi
+    show ResourceProvider, ResourceRequest;
+import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLibreNetwork;
 
-/// Makes [runtime] send its requests through
+/// Makes [runtime] serve its requests through
+/// [MapLibreNetwork.resourceProvider], send them through
 /// [MapLibreNetwork.requestTransform] and follow [MapLibreNetwork.offline],
 /// also after they change.
 ///
@@ -26,10 +30,15 @@ Future<void> useNetworkSettings(RuntimeHandle runtime) async {
     MapLibreNetwork.changes.addListener(_onNetworkChanged);
     _listensToNetwork = true;
     _appliedTransform = MapLibreNetwork.requestTransform != null;
+    _appliedProvider = MapLibreNetwork.resourceProvider;
   }
   try {
-    // A new runtime has no transform, so it only needs one that is set.
-    if (_appliedTransform) await _applyTransform(runtime);
+    // A new runtime has no transform and no provider, so it only needs the
+    // ones that are set.
+    await Future.wait([
+      if (_appliedTransform) _applyTransform(runtime),
+      if (_appliedProvider != null) _applyProvider(runtime),
+    ]);
   } on Object {
     _runtimes.remove(runtime);
     rethrow;
@@ -45,28 +54,42 @@ var _listensToNetwork = false;
 /// setting, or of the transform for another one, sends nothing.
 var _appliedTransform = false;
 
+/// The provider whose routes the runtimes have, so that a change of another
+/// setting sends nothing.
+pi.ResourceProvider? _appliedProvider;
+
 void _onNetworkChanged() {
   final transform = MapLibreNetwork.requestTransform != null;
-  if (transform == _appliedTransform) return;
+  final provider = MapLibreNetwork.resourceProvider;
+  final changes = [
+    if (transform != _appliedTransform) _applyTransform,
+    if (provider != _appliedProvider) _applyProvider,
+  ];
+  if (changes.isEmpty) return;
   _appliedTransform = transform;
+  _appliedProvider = provider;
   _runtimes.removeWhere((runtime) => runtime.isClosed);
   for (final runtime in _runtimes) {
-    unawaited(
-      _applyTransform(runtime).catchError((Object error, StackTrace stack) {
-        // A runtime that closed meanwhile needs no settings.
-        if (runtime.isClosed) return;
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stack,
-            library: 'maplibre',
-            context: ErrorDescription('while applying the network settings'),
-          ),
-        );
-      }),
-    );
+    for (final apply in changes) {
+      _report(runtime, apply(runtime));
+    }
   }
 }
+
+void _report(RuntimeHandle runtime, Future<void> applied) => unawaited(
+  applied.catchError((Object error, StackTrace stack) {
+    // A runtime that closed meanwhile needs no settings.
+    if (runtime.isClosed) return;
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'maplibre',
+        context: ErrorDescription('while applying the network settings'),
+      ),
+    );
+  }),
+);
 
 /// Sets the transform on [runtime] while [MapLibreNetwork.requestTransform]
 /// is set, or clears it. The transform reads the callback for each request,
@@ -78,6 +101,52 @@ Future<void> _applyTransform(RuntimeHandle runtime) =>
           ? const ResourceTransform(callback: _transformResource)
           : null,
     );
+
+/// Sets a provider with the routes of [MapLibreNetwork.resourceProvider] on
+/// [runtime], or clears it. Requests that no route matches never wait for
+/// Dart, and without a provider none do.
+Future<void> _applyProvider(RuntimeHandle runtime) {
+  final provider = _appliedProvider;
+  return runtime.setResourceProvider(
+    provider: provider == null
+        ? null
+        : ResourceProvider(
+            routes: [for (final route in provider.routes) route.toMln()],
+            callback: (info, request) =>
+                unawaited(_provide(provider, info, request)),
+          ),
+  );
+}
+
+/// Answers [request] with what [provider] returns for it.
+Future<void> _provide(
+  pi.ResourceProvider provider,
+  ResourceRequestInfo info,
+  ResourceRequestHandle request,
+) async {
+  final response = await MapLibreNetwork.provideResource(
+    provider,
+    pi.ResourceRequest(
+      url: info.requestedUrl,
+      kind: info.kind.toMapResourceKind(),
+      cancelled: () => !request.isClosed && request.isCancelled(),
+    ),
+  );
+  try {
+    request.complete(response.toMln());
+  } on MaplibreException catch (error) {
+    // The library cancelled the request meanwhile, such as for a tile that
+    // left the view, and drops the answer.
+    if (error.status == Status.invalidState) return;
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        library: 'maplibre',
+        context: ErrorDescription('while providing ${info.requestedUrl}'),
+      ),
+    );
+  }
+}
 
 void _transformResource(
   ResourceKind kind,

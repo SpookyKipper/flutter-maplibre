@@ -53,6 +53,12 @@ JSFunction _encodeResourceTransformCallback(
   ResourceTransformRequestHandle.fromJs(request),
 )).toJS;
 
+JSFunction _encodeResourceProviderCallback(ResourceProviderCallback callback) =>
+    ((JSAny? request, JSObject handle) => callback(
+      decodeResourceRequestInfo(request),
+      ResourceRequestHandle.fromJs(handle),
+    )).toJS;
+
 /// Decodes the `CommandCompletion` of a map command.
 CommandCompletion decodeCommandCompletion(JSAny? value) {
   if (value.isUndefinedOrNull) {

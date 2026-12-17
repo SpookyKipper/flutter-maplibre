@@ -766,6 +766,60 @@ extension MlnResourceKindExt on mln.ResourceKind {
   };
 }
 
+/// Converts the routes of a resource provider to the C API.
+extension ResourceRouteExt on ResourceRoute {
+  /// The route of the C API that matches the same requests.
+  mln.ResourceRoute toMln() => mln.ResourceRoute(
+    urlPrefix: urlPrefix,
+    kinds: kinds.fold(
+      mln.ResourceKindFlag.none,
+      (flags, kind) => flags | kind.toMln(),
+    ),
+  );
+}
+
+/// Converts a resource kind to the C API.
+extension MapResourceKindExt on MapResourceKind {
+  /// The flag of this kind in a route.
+  mln.ResourceKindFlag toMln() => switch (this) {
+    MapResourceKind.unknown => mln.ResourceKindFlag.unknown,
+    MapResourceKind.style => mln.ResourceKindFlag.style,
+    MapResourceKind.source => mln.ResourceKindFlag.source,
+    MapResourceKind.tile => mln.ResourceKindFlag.tile,
+    MapResourceKind.glyphs => mln.ResourceKindFlag.glyphs,
+    MapResourceKind.spriteImage => mln.ResourceKindFlag.spriteImage,
+    MapResourceKind.spriteJson => mln.ResourceKindFlag.spriteJson,
+    MapResourceKind.image => mln.ResourceKindFlag.image,
+  };
+}
+
+/// Converts the answer of a resource provider to the C API.
+extension ResourceResponseExt on ResourceResponse {
+  /// The response of the C API. The library asks the provider each time it
+  /// loads a resource, so it stores no copy.
+  mln.ResourceResponse toMln() => switch (this) {
+    ResourceResponseBytes(:final data) => mln.ResourceResponse(
+      bytes: data,
+      noStore: true,
+    ),
+    ResourceResponseNoContent() => mln.ResourceResponse(
+      status: mln.ResourceResponseStatus.noContent,
+      noStore: true,
+    ),
+    ResourceResponseNotFound() => mln.ResourceResponse(
+      status: mln.ResourceResponseStatus.error,
+      errorReason: mln.ResourceErrorReason.notFound,
+    ),
+    ResourceResponseError(:final message) => mln.ResourceResponse(
+      status: mln.ResourceResponseStatus.error,
+      errorMessage: message,
+    ),
+    ResourceResponsePassThrough() => mln.ResourceResponse(
+      status: mln.ResourceResponseStatus.passThrough,
+    ),
+  };
+}
+
 /// Converts a request change to the C API.
 extension RequestChangeExt on RequestChange {
   /// The response of a resource transform that makes this change.

@@ -15,7 +15,22 @@
   process is offline, so neither a second engine's default nor a hot
   restart leaves the setting and the process apart; later only changes are
   set. A change of one setting doesn't send the other to the runtimes
-  again. Resource providers are not exposed yet.
+  again.
+- **`MapLibreNetwork.resourceProvider` serves requests from an async Dart
+  callback, through the C API's resource provider, with its routes.** The
+  routes (`urlPrefix` and kinds, the C API matches prefixes only) go to
+  every runtime, so requests that no route matches, and every request
+  while there is no provider, never wait for Dart. The answer is a sealed
+  `ResourceResponse` (bytes, no content, not found, error, pass through);
+  the library asks the provider for every load before its cache, so the
+  bytes are sent with `noStore` and a `maxAge` would do nothing. It sees the
+  URL before the request transform, which only changes the requests that
+  it passes through; `file://` URLs never reach it. An answer to a request
+  that the library cancelled is dropped (`invalidState`), and
+  `ResourceRequest.isCancelled` lets the callback skip slow work. Custom
+  schemes such as `app://` work, so one style serves on every platform. A
+  provider that native code registers without Dart is
+  [#733](https://github.com/maplibre/flutter-maplibre/issues/733).
 - **Events follow the "Events" rules of the [API guidelines](../../website/docs/contributing/api-guidelines.md).** The
   former `onEvent` took a sealed event, so every new event broke the
   exhaustive switches of apps. An unsubscribed callback costs nothing:

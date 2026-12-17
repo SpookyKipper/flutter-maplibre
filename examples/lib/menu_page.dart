@@ -19,6 +19,7 @@ import 'package:maplibre_example/offline_page.dart';
 import 'package:maplibre_example/parameters_page.dart';
 import 'package:maplibre_example/paused_rendering_page.dart';
 import 'package:maplibre_example/pmtiles_page.dart';
+import 'package:maplibre_example/resource_provider_page.dart';
 import 'package:maplibre_example/style_images_page.dart';
 import 'package:maplibre_example/style_layers_circle_page.dart';
 import 'package:maplibre_example/style_layers_fill_extrusion_page.dart';
@@ -86,6 +87,11 @@ class MenuPage extends StatelessWidget {
                           label: 'PMTiles Source',
                           iconData: Icons.file_open,
                           location: PmTilesPage.location,
+                        ),
+                        const ItemCard(
+                          label: 'Resource Provider',
+                          iconData: Icons.dns,
+                          location: ResourceProviderPage.location,
                         ),
                         const ItemCard(
                           label: 'Parameters',

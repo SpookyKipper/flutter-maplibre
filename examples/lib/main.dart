@@ -20,6 +20,7 @@ import 'package:maplibre_example/offline_page.dart';
 import 'package:maplibre_example/parameters_page.dart';
 import 'package:maplibre_example/paused_rendering_page.dart';
 import 'package:maplibre_example/pmtiles_page.dart';
+import 'package:maplibre_example/resource_provider_page.dart';
 import 'package:maplibre_example/style_images_page.dart';
 import 'package:maplibre_example/style_layers_circle_page.dart';
 import 'package:maplibre_example/style_layers_fill_extrusion_page.dart';
@@ -65,6 +66,8 @@ class MyApp extends StatelessWidget {
         TranslucentMapPage.location: (context) => const TranslucentMapPage(),
         LocalCjkFontsPage.location: (context) => const LocalCjkFontsPage(),
         PmTilesPage.location: (context) => const PmTilesPage(),
+        ResourceProviderPage.location: (context) =>
+            const ResourceProviderPage(),
         KioskPage.location: (context) => const KioskPage(),
         AnimationPage.location: (context) => const AnimationPage(),
         GesturesPage.location: (context) => const GesturesPage(),

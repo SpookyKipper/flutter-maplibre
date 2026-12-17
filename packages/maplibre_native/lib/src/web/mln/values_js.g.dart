@@ -3033,6 +3033,7 @@ RenderingStats decodeRenderingStats(JSAny? a) {
 }
 
 JSObject encodeResourceProvider(ResourceProvider v) => _object({
+  'callback': _encodeResourceProviderCallback(v.callback),
   'routes': [for (final e in v.routes) encodeResourceRoute(e)].toJS,
 });
 

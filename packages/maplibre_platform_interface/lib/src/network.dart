@@ -87,6 +87,223 @@ class RequestChange {
   String toString() => 'RequestChange(url: $url, headers: $headers)';
 }
 
+/// Serves the requests that match [ResourceProvider.routes] from Dart.
+///
+/// Return the resource, or [ResourceResponse.passThrough] to load the
+/// request as usual. It may be asynchronous, for example to read a file or
+/// a database, and the request waits for it.
+///
+/// {@category Network}
+typedef ResourceProviderCallback = FutureOr<ResourceResponse> Function(
+  ResourceRequest request,
+);
+
+/// Serves resources of maps and the [OfflineManager] from Dart instead of
+/// the network, such as tiles from a database, the app bundle or a custom
+/// URL scheme like `app://`.
+///
+/// ```dart
+/// MapLibreNetwork.resourceProvider = ResourceProvider(
+///   routes: const [ResourceRoute(urlPrefix: 'app://tiles/')],
+///   callback: (request) async {
+///     final tile = await database.readTile(request.url);
+///     return tile == null ? const .notFound() : .bytes(tile);
+///   },
+/// );
+/// ```
+///
+/// {@category Network}
+@immutable
+class ResourceProvider {
+  /// Serves the requests that [routes] match with [callback].
+  ResourceProvider({
+    required this.callback,
+    List<ResourceRoute> routes = const [],
+  }) : routes = List.unmodifiable(routes);
+
+  /// Answers each request that [routes] match.
+  final ResourceProviderCallback callback;
+
+  /// The requests that the provider serves. Without routes, it serves every
+  /// request, and every request waits for Dart. Requests that no route
+  /// matches load as usual and never reach Dart.
+  final List<ResourceRoute> routes;
+}
+
+/// The requests that a [ResourceProvider] serves: the ones whose URL starts
+/// with [urlPrefix] and whose kind is one of [kinds].
+///
+/// {@category Network}
+@immutable
+class ResourceRoute {
+  /// Matches the requests of [kinds] whose URL starts with [urlPrefix].
+  const ResourceRoute({this.urlPrefix = '', this.kinds = const {}});
+
+  /// The start of the URLs that the route covers, such as `app://` or
+  /// `https://tiles.example.com/`. It matches the exact characters, before
+  /// any [MapLibreNetwork.requestTransform]. Empty covers every URL.
+  final String urlPrefix;
+
+  /// The kinds of resource that the route covers. Empty covers every kind.
+  final Set<MapResourceKind> kinds;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ResourceRoute &&
+          urlPrefix == other.urlPrefix &&
+          setEquals(kinds, other.kinds);
+
+  @override
+  int get hashCode => Object.hash(urlPrefix, Object.hashAllUnordered(kinds));
+
+  @override
+  String toString() => 'ResourceRoute(urlPrefix: $urlPrefix, kinds: $kinds)';
+}
+
+/// A request that a [ResourceProvider] serves.
+///
+/// {@category Network}
+class ResourceRequest {
+  /// Creates a request for [url] of [kind], whose [isCancelled] calls
+  /// `cancelled`.
+  ResourceRequest({required this.url, required this.kind, this._cancelled});
+
+  /// The URL that the style, the source or the [OfflineManager] asks for,
+  /// before any [MapLibreNetwork.requestTransform].
+  final String url;
+
+  /// What the map loads.
+  final MapResourceKind kind;
+
+  final bool Function()? _cancelled;
+
+  /// Whether the map no longer needs the resource, such as a tile that left
+  /// the view. The answer to a cancelled request is dropped, so a provider
+  /// can check this to skip slow work.
+  bool get isCancelled => _cancelled?.call() ?? false;
+
+  @override
+  String toString() => 'ResourceRequest(url: $url, kind: $kind)';
+}
+
+/// The answer of a [ResourceProvider] to a request.
+///
+/// {@category Network}
+@immutable
+sealed class ResourceResponse {
+  const ResourceResponse._();
+
+  /// The resource is [data].
+  const factory ResourceResponse.bytes(Uint8List data) = ResourceResponseBytes;
+
+  /// The resource exists and is empty, such as a tile without data.
+  const factory ResourceResponse.noContent() = ResourceResponseNoContent;
+
+  /// The resource doesn't exist.
+  const factory ResourceResponse.notFound() = ResourceResponseNotFound;
+
+  /// Loading the resource failed with [message].
+  const factory ResourceResponse.error(String message) = ResourceResponseError;
+
+  /// Loads the request as usual, as if no route matched it.
+  const factory ResourceResponse.passThrough() = ResourceResponsePassThrough;
+}
+
+/// The resource of a request, see [ResourceResponse.bytes].
+///
+/// {@category Network}
+final class ResourceResponseBytes extends ResourceResponse {
+  /// Answers with [data].
+  const ResourceResponseBytes(this.data) : super._();
+
+  /// The bytes of the resource.
+  final Uint8List data;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ResourceResponseBytes && listEquals(data, other.data);
+
+  @override
+  int get hashCode => Object.hashAll(data);
+
+  @override
+  String toString() => 'ResourceResponse.bytes(${data.length} bytes)';
+}
+
+/// An empty resource, see [ResourceResponse.noContent].
+///
+/// {@category Network}
+final class ResourceResponseNoContent extends ResourceResponse {
+  /// Answers with an empty resource.
+  const ResourceResponseNoContent() : super._();
+
+  @override
+  bool operator ==(Object other) => other is ResourceResponseNoContent;
+
+  @override
+  int get hashCode => (ResourceResponseNoContent).hashCode;
+
+  @override
+  String toString() => 'ResourceResponse.noContent()';
+}
+
+/// A missing resource, see [ResourceResponse.notFound].
+///
+/// {@category Network}
+final class ResourceResponseNotFound extends ResourceResponse {
+  /// Answers that the resource doesn't exist.
+  const ResourceResponseNotFound() : super._();
+
+  @override
+  bool operator ==(Object other) => other is ResourceResponseNotFound;
+
+  @override
+  int get hashCode => (ResourceResponseNotFound).hashCode;
+
+  @override
+  String toString() => 'ResourceResponse.notFound()';
+}
+
+/// A failed request, see [ResourceResponse.error].
+///
+/// {@category Network}
+final class ResourceResponseError extends ResourceResponse {
+  /// Fails the request with [message].
+  const ResourceResponseError(this.message) : super._();
+
+  /// What went wrong.
+  final String message;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ResourceResponseError && message == other.message;
+
+  @override
+  int get hashCode => message.hashCode;
+
+  @override
+  String toString() => 'ResourceResponse.error($message)';
+}
+
+/// A request that loads as usual, see [ResourceResponse.passThrough].
+///
+/// {@category Network}
+final class ResourceResponsePassThrough extends ResourceResponse {
+  /// Loads the request as usual.
+  const ResourceResponsePassThrough() : super._();
+
+  @override
+  bool operator ==(Object other) => other is ResourceResponsePassThrough;
+
+  @override
+  int get hashCode => (ResourceResponsePassThrough).hashCode;
+
+  @override
+  String toString() => 'ResourceResponse.passThrough()';
+}
+
 /// How every map and the [OfflineManager] request their resources.
 ///
 /// The settings apply to every map, the ones that exist and the ones created
@@ -102,6 +319,7 @@ class RequestChange {
 /// {@category Network}
 abstract final class MapLibreNetwork {
   static RequestTransform? _requestTransform;
+  static ResourceProvider? _resourceProvider;
   static var _offline = false;
   static final _changes = _Changes();
 
@@ -115,6 +333,20 @@ abstract final class MapLibreNetwork {
   static set requestTransform(RequestTransform? value) {
     if (value == _requestTransform) return;
     _requestTransform = value;
+    _changes.notify();
+  }
+
+  /// Serves the requests that its routes match from Dart, or null to load
+  /// every request as usual. Defaults to null.
+  ///
+  /// It sees each request before [requestTransform], which changes only the
+  /// requests that it passes through. An error that its callback throws is
+  /// reported to [FlutterError.onError], and the request fails.
+  static ResourceProvider? get resourceProvider => _resourceProvider;
+
+  static set resourceProvider(ResourceProvider? value) {
+    if (value == _resourceProvider) return;
+    _resourceProvider = value;
     _changes.notify();
   }
 
@@ -166,9 +398,31 @@ abstract final class MapLibreNetwork {
     }
   }
 
-  /// Restores the defaults: no request transform and online.
+  /// What [provider] answers to [request], an error if it throws.
+  static Future<ResourceResponse> provideResource(
+    ResourceProvider provider,
+    ResourceRequest request,
+  ) async {
+    try {
+      return await provider.callback(request);
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'maplibre',
+          context: ErrorDescription('while providing ${request.url}'),
+        ),
+      );
+      return ResourceResponse.error('$error');
+    }
+  }
+
+  /// Restores the defaults: no request transform, no resource provider and
+  /// online.
   static void reset() {
     requestTransform = null;
+    resourceProvider = null;
     offline = false;
   }
 }
