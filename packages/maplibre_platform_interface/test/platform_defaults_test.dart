@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
@@ -5,6 +7,25 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 /// A platform that implements nothing, to test the defaults.
 class _BarePlatform extends MapLibrePlatform with MockPlatformInterfaceMixin {}
+
+/// A platform that records the snapshots it takes.
+class _SnapshotPlatform extends MapLibrePlatform
+    with MockPlatformInterfaceMixin {
+  final calls = <(MapStyle, Size, double, Locale, Duration)>[];
+
+  @override
+  Future<Uint8List> takeMapSnapshot({
+    required MapStyle style,
+    required Size size,
+    required double pixelRatio,
+    required Locale textLanguage,
+    required Duration timeout,
+    CameraUpdate? camera,
+  }) async {
+    calls.add((style, size, pixelRatio, textLanguage, timeout));
+    return Uint8List.fromList([1, 2, 3]);
+  }
+}
 
 void main() {
   group('MapLibrePlatform', () {
@@ -15,8 +36,90 @@ void main() {
       expect(platform.createWidgetState, throwsUnsupportedError);
       expect(platform.createOfflineManager, throwsUnsupportedError);
       expect(() => platform.evaluateExpression(1), throwsUnsupportedError);
+      expect(
+        () => platform.takeMapSnapshot(
+          style: MapStyle.demo,
+          size: const Size(1, 1),
+          pixelRatio: 1,
+          textLanguage: const Locale('und'),
+          timeout: const Duration(seconds: 1),
+        ),
+        throwsUnsupportedError,
+      );
       // Preloading has nothing to load.
       await platform.preload();
+    });
+  });
+
+  group('MapSnapshotter', () {
+    late _SnapshotPlatform platform;
+    setUp(() => MapLibrePlatform.instance = platform = _SnapshotPlatform());
+
+    test('passes the image to the platform', () async {
+      final png = await MapSnapshotter.takeSnapshot(
+        style: MapStyle.demo,
+        size: const Size(30, 20),
+        pixelRatio: 2,
+        textLanguage: const Locale('de', 'CH'),
+        timeout: const Duration(seconds: 5),
+      );
+      expect(png, [1, 2, 3]);
+      expect(platform.calls, [
+        (
+          MapStyle.demo,
+          const Size(30, 20),
+          2.0,
+          const Locale('de', 'CH'),
+          const Duration(seconds: 5),
+        ),
+      ]);
+    });
+
+    test(
+      'defaults to the device pixel ratio, the platform locale and 30 s',
+      () async {
+        await MapSnapshotter.takeSnapshot(
+          style: MapStyle.demo,
+          size: const Size(30, 20),
+        );
+        final dispatcher = PlatformDispatcher.instance;
+        expect(
+          platform.calls.single.$3,
+          dispatcher.implicitView!.devicePixelRatio,
+        );
+        expect(platform.calls.single.$4, dispatcher.locale);
+        expect(platform.calls.single.$5, const Duration(seconds: 30));
+      },
+    );
+
+    test('rejects an empty size, an invalid pixel ratio and timeout', () {
+      for (final size in [Size.zero, const Size(10, double.infinity)]) {
+        expect(
+          () => MapSnapshotter.takeSnapshot(style: MapStyle.demo, size: size),
+          throwsArgumentError,
+        );
+      }
+      for (final pixelRatio in [0.0, -1.0, double.nan, double.infinity]) {
+        expect(
+          () => MapSnapshotter.takeSnapshot(
+            style: MapStyle.demo,
+            size: const Size(10, 10),
+            pixelRatio: pixelRatio,
+          ),
+          throwsArgumentError,
+        );
+      }
+      for (final timeout in [Duration.zero, const Duration(seconds: -1)]) {
+        expect(
+          () => MapSnapshotter.takeSnapshot(
+            style: MapStyle.demo,
+            size: const Size(10, 10),
+            timeout: timeout,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(platform.calls, isEmpty);
     });
   });
 

@@ -19,6 +19,28 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLogCategory;
 import 'package:web/web.dart' as web;
 
+/// Loads the runtime of [loadNativeFfi] and creates a runtime that requests
+/// its resources with the settings of `MapLibreNetwork`, knows the source
+/// types of `MapLibreRegistry` and logs to `MapLibreLog`, for the map of a
+/// [MapRenderer] and for the ones of `MapSnapshotter`, as `createRuntime` of
+/// `database.dart` does on the other platforms.
+Future<RuntimeHandle> createWebRuntime() async {
+  await loadNativeFfi();
+  listenToLog();
+  // `mln` is this binding on web; the casts only satisfy the analyzer,
+  // which resolves `mln` to the `dart:ffi` binding.
+  final runtime = createRuntime(
+    options: RuntimeOptions(registry: sharedRegistry() as RegistryHandle?),
+  );
+  try {
+    await useNetworkSettings(runtime as mln.RuntimeHandle);
+  } on Object {
+    await runtime.release();
+    rethrow;
+  }
+  return runtime;
+}
+
 /// Renders one MapLibre map into a canvas that an `HtmlElementView` shows.
 ///
 /// The map renders on the runtime's core worker into the canvas, which the
@@ -122,8 +144,6 @@ final class MapRenderer {
     void Function(RuntimeEvent event)? onEvent,
     void Function(RenderFrameResult frame)? onFrameShown,
   }) async {
-    await loadNativeFfi();
-    listenToLog();
     MapRenderer? renderer;
     final early = <RuntimeEvent>[];
     RuntimeHandle? runtime;
@@ -138,12 +158,7 @@ final class MapRenderer {
     final viewType = 'maplibre-native-ffi-${_nextViewId++}';
     ui_web.platformViewRegistry.registerViewFactory(viewType, (_) => canvas);
     try {
-      // `mln` is this binding on web; the casts only satisfy the analyzer,
-      // which resolves `mln` to the `dart:ffi` binding.
-      runtime = createRuntime(
-        options: RuntimeOptions(registry: sharedRegistry() as RegistryHandle?),
-      );
-      await useNetworkSettings(runtime as mln.RuntimeHandle);
+      runtime = await createWebRuntime();
       await runtime.setEventHandler(
         handler: RuntimeEventHandler(
           callback: (events) => renderer?._started ?? false

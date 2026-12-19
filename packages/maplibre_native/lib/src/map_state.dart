@@ -241,7 +241,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
         options.textLanguage ??
         Localizations.maybeLocaleOf(context) ??
         WidgetsBinding.instance.platformDispatcher.locale;
-    return locale.languageCode == 'und' ? '' : locale.toLanguageTag();
+    return locale.toMln();
   }
 
   Future<void> _create(
@@ -400,9 +400,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
     // Resolved before the style is submitted: a style that loads before the
     // initial camera arrives moves the map to its own camera, and keeps the
     // parts of it that the initial camera leaves out.
-    final camera = initCamera == null
-        ? null
-        : await _cameraOptions(map, initCamera);
+    final camera = initCamera == null ? null : await initCamera.toMlnOn(map);
     await Future.wait([
       if (camera != null) ...[
         _applyOptions(),
@@ -1181,7 +1179,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
   Future<void> moveCamera(CameraUpdate update) async {
     final map = _map;
     if (map == null) return;
-    final camera = await _cameraOptions(map, update);
+    final camera = await update.toMlnOn(map);
     if (_map != map) return;
     // A jump would replace a running animation, which then counts as
     // completed, so it is cancelled first.
@@ -1196,7 +1194,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
   }) async {
     final map = _map;
     if (map == null) return CameraAnimationResult.cancelled;
-    final camera = await _cameraOptions(map, update);
+    final camera = await update.toMlnOn(map);
     if (_map != map) return CameraAnimationResult.cancelled;
     return _submitCamera(
       map,
@@ -1221,7 +1219,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
       throw StateError('The map has not been created yet.');
     }
     final current = getCamera();
-    final camera = await _cameraOptions(map, update);
+    final camera = await update.toMlnOn(map);
     final center = camera.center;
     final focus = camera.focus;
     return CameraPosition(
@@ -1242,61 +1240,12 @@ class MapLibreMapStateNative extends MapLibreMapState {
     if (map == null) {
       throw StateError('The map has not been created yet.');
     }
-    final camera = await _cameraOptions(map, update);
+    final camera = await update.toMlnOn(map);
     return (await map.latLngBoundsForCamera(camera)).toGeoBox();
   }
 
   @override
   bool get isCameraMoving => _cameraMoving;
-
-  /// The native camera that [update] moves [map] to.
-  static Future<mln.CameraOptions> _cameraOptions(
-    mln.MapHandle map,
-    CameraUpdate update,
-  ) async {
-    switch (update) {
-      case CameraUpdatePosition():
-        return update.toMln();
-      case CameraUpdateLookAt():
-        final view = map.getSnapshot().view;
-        return update.toMln(
-          height: view.extent.height.toDouble(),
-          fieldOfView: view.camera.fieldOfView,
-        );
-      case CameraUpdateFit():
-        return map.cameraForArea(
-          switch (update) {
-            CameraUpdateBounds(:final bounds) => mln.CameraFitArea.bounds(
-              bounds.toMln(),
-            ),
-            CameraUpdatePoints(:final points) =>
-              points.isEmpty
-                  ? throw ArgumentError.value(
-                      points,
-                      'points',
-                      'must not be empty',
-                    )
-                  : mln.CameraFitArea.coordinates(
-                      mln.CameraFitCoordinates(
-                        coordinates: [
-                          for (final point in points) point.toMln(),
-                        ],
-                      ),
-                    ),
-            CameraUpdateGeometry(:final geometry) =>
-              mln.CameraFitArea.geometryJson(jsonDecode(geometry.toText())),
-          },
-          fitOptions: mln.CameraFitOptions(
-            margin: update.margin.toMln(),
-            focus: update.focus?.toMln(),
-            center: update.center?.toMln(),
-            bearing: update.bearing,
-            pitch: update.pitch,
-            maxZoom: update.maxZoom,
-          ),
-        );
-    }
-  }
 
   /// Switches the map's label placement transitions, see
   /// [StyleController.setPlacementTransitions].

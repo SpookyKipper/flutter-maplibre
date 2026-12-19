@@ -487,3 +487,38 @@ frame that the map last showed.
 
 The call returns null while the map has no size, on web until the map is
 created, and on every other platform until it has painted.
+
+### Without a map on screen
+
+`MapSnapshotter.takeSnapshot()` renders a style to a PNG image without a
+`MapLibreMap`, for example for map thumbnails in a list or a map in a PDF:
+
+```dart
+final png = await MapSnapshotter.takeSnapshot(
+  style: .url(styleUrl),
+  size: const Size(300, 200),
+  camera: .bounds(routeBounds, margin: const EdgeInsets.all(16)),
+);
+```
+
+Each call renders on a map of its own that is never shown, once the style
+and every tile, glyph and image of the image have loaded, and releases that
+map again. The image is `size` multiplied by `pixelRatio`, which defaults to
+the device pixel ratio. `camera` takes the same updates as
+`MapOptions.initCamera`, so it can fit bounds, points or a geometry; without
+it, the image shows the camera of the style. Requests follow the
+[network settings](network.md), and the resources go to the cache that every
+map shares.
+
+Labels use the forms of `textLanguage`, by default those of the platform's
+locale: unlike a map, the snapshotter has no `BuildContext` to read the
+app's `Localizations` locale from, so pass it to follow the app.
+
+The image waits for every resource it needs, at most `timeout` (30 seconds
+by default). The call throws a `MapSnapshotException` when the style fails
+to load (also for invalid JSON or a missing asset), when the image fails to
+render, for example when it is larger than the GPU's textures allow (4096
+pixels on some older Android devices), or when it doesn't finish within
+`timeout`. Tiles, glyphs and images that fail to load are left out of the
+image. To add sources or layers to the image, put them in the style JSON
+(`MapStyle.json`).
