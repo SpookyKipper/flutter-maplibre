@@ -112,6 +112,12 @@ jobs:
           cache: true
       - name: "Get Flutter dependencies"
         run: flutter pub get
+      # See .agents/decisions/tests.md.
+      - name: "Start Chrome with SwiftShader WebGL"
+        run: |
+          printf '#!/bin/sh\nexec "%s" --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader "$@"\n' "$(command -v google-chrome)" > "$RUNNER_TEMP/chrome"
+          chmod +x "$RUNNER_TEMP/chrome"
+          echo "CHROME_EXECUTABLE=$RUNNER_TEMP/chrome" >> "$GITHUB_ENV"
       - name: "Run web implementation tests"
         working-directory: packages/maplibre_native
         run: flutter test --platform chrome test/web
