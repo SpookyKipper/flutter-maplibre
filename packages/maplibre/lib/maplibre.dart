@@ -175,6 +175,8 @@ export 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
         MapRenderingStats,
         MapResourceKind,
         MapResourceState,
+        MapSnapshotException,
+        MapSnapshotter,
         MapStyle,
         MapStyleAsset,
         MapStyleFile,

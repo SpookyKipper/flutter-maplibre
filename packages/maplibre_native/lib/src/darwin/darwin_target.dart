@@ -9,10 +9,16 @@ import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 FrameTarget createDarwinTarget() =>
     _IoSurfaceRingTarget(DarwinPlugin.createGpuTexture());
 
+/// The device that every map renders with: none, so the C library picks
+/// the system's Metal device.
+const GpuDeviceHandle? darwinGpuDevice = null;
+
 /// Flutter samples the surface of the frame on screen directly, so frames
 /// are held until their slots are free.
 final class _IoSurfaceRingTarget extends RingTarget {
-  _IoSurfaceRingTarget(super.textureId) : _textureId = textureId;
+  _IoSurfaceRingTarget(int textureId)
+    : _textureId = textureId,
+      super(textureId, darwinGpuDevice);
 
   /// The registered texture, which changes when the map wakes.
   int _textureId;

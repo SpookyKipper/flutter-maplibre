@@ -17,6 +17,13 @@ final GpuDeviceHandle _device = GpuDeviceHandle.create(
   options: GpuDeviceOptions(backend: RenderBackend.openGl),
 );
 
+/// The OpenGL ES device that every map renders with. Initializes the C
+/// library first.
+GpuDeviceHandle androidGpuDevice() {
+  AndroidPlugin.initialize();
+  return _device;
+}
+
 /// A sleeping map keeps presenting to the Surface, so this target neither
 /// releases nor restores it: a new window target on OpenGL ES gets a new
 /// renderer, which drops the label placement; see `android.md`.
@@ -54,7 +61,7 @@ final class _SurfaceTarget extends FrameTarget {
       (window) => map.attachTarget(
         _windowTarget(extent, window),
         attachOptions(frameWake),
-        device: _device,
+        device: androidGpuDevice(),
       ),
     );
   }

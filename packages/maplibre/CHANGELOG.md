@@ -124,6 +124,8 @@
   `FillStyleLayer.roundedCornerDistance`, `RasterStyleLayer.layerBlend`,
   more blend modes, `VectorSource.sparse` and the roof properties of
   `FillExtrusionStyleLayer`.
+- `MapSnapshotter.takeSnapshot()` renders a style to a PNG image without a
+  map on screen, for thumbnails or PDFs.
 
 ### Bug Fixes
 

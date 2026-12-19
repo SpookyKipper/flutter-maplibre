@@ -1,7 +1,14 @@
+import 'dart:typed_data';
+import 'dart:ui' show Locale, Size;
+
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:maplibre_native/src/expression_evaluator.dart' as expressions;
+import 'package:maplibre_native/src/map_snapshotter.dart' as snapshots;
 import 'package:maplibre_native/src/map_state.dart';
+import 'package:maplibre_native/src/mln.dart' as mln;
 import 'package:maplibre_native/src/web/loader.dart';
+import 'package:maplibre_native/src/web/map_renderer.dart'
+    show createWebRuntime;
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
 /// Web implementation of the federated MapLibre plugin, on the WebAssembly
@@ -50,4 +57,24 @@ final class MapLibrePluginWeb extends MapLibrePlatform {
       availableImages: availableImages,
     );
   }
+
+  @override
+  Future<Uint8List> takeMapSnapshot({
+    required MapStyle style,
+    required Size size,
+    required double pixelRatio,
+    required Locale textLanguage,
+    required Duration timeout,
+    CameraUpdate? camera,
+  }) => snapshots.takeMapSnapshot(
+    // `mln` is the web binding here; the cast only satisfies the analyzer,
+    // which resolves `mln` to the `dart:ffi` binding.
+    createRuntime: () async => await createWebRuntime() as mln.RuntimeHandle,
+    style: style,
+    size: size,
+    pixelRatio: pixelRatio,
+    textLanguage: textLanguage,
+    timeout: timeout,
+    camera: camera,
+  );
 }
