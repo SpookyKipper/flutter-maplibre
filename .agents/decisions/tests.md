@@ -17,7 +17,10 @@
 - **CI runs the integration tests on every platform, rendering in software**
   (SwiftShader in the Android emulator, lavapipe on Linux and Windows, the
   macOS VMs' paravirtualized Metal), and uploads their coverage per
-  platform. On Windows the map then falls back to CPU readback. The iOS
+  platform. On Windows the map then falls back to CPU readback. The web
+  unit tests start Chrome with SwiftShader WebGL themselves, because
+  Flutter 3.47 starts headless Chrome without it and so without WebGL2,
+  where `MapSnapshotter` can't render. The iOS
   run goes through `.github/scripts/watchdog.sh`, which stops it after 10
   minutes without output and reports the stall as annotations, because the
   job log needs a sign-in and annotations don't. flutter test sometimes
