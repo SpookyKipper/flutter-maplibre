@@ -2,6 +2,7 @@ import 'package:maplibre_example/animated_markers_page.dart';
 import 'package:maplibre_example/animation_page.dart';
 import 'package:maplibre_example/controller_page.dart';
 import 'package:maplibre_example/controls_page.dart';
+import 'package:maplibre_example/cooperative_gestures_page.dart';
 import 'package:maplibre_example/debugging_page.dart';
 import 'package:maplibre_example/events_page.dart';
 import 'package:maplibre_example/features_query_page.dart';
@@ -73,6 +74,8 @@ class MyApp extends StatelessWidget {
         KioskPage.location: (context) => const KioskPage(),
         AnimationPage.location: (context) => const AnimationPage(),
         GesturesPage.location: (context) => const GesturesPage(),
+        CooperativeGesturesPage.location: (context) =>
+            const CooperativeGesturesPage(),
         EventsPage.location: (context) => const EventsPage(),
         StyledMapPage.location: (context) => const StyledMapPage(),
         PopupPage.location: (context) => const PopupPage(),

@@ -119,6 +119,7 @@ void main() {
 
   Future<void> pumpMap(
     WidgetTester tester, {
+    MapGestures gestures = const MapGestures(),
     MapMovements movements = const MapMovements(),
     FutureOr<void> Function(MapEventDoubleClick event)? onDoubleClick,
     FutureOr<void> Function(MapEventDragStart event)? onDragStart,
@@ -131,7 +132,7 @@ void main() {
     final detector = MapGestureDetector(
       target: recognizer,
       handlers: MapGestureHandlers(
-        gestures: const MapGestures(),
+        gestures: gestures,
         movements: movements,
         toLngLat: (point) => Geographic(lon: point.dx, lat: point.dy),
         onClick: events.add,
@@ -212,6 +213,33 @@ void main() {
       await click(tester);
       expect(events, isEmpty);
       recognizer.wait(1000);
+      expect(events.single, isA<MapEventClick>());
+    });
+  });
+
+  group('metrics', () {
+    Future<void> clickMoving(WidgetTester tester, Offset by) async {
+      final mouse = await tester.startGesture(
+        _center,
+        kind: PointerDeviceKind.mouse,
+      );
+      recognizer.wait(16);
+      await mouse.moveBy(by);
+      recognizer.wait(16);
+      await mouse.up();
+      recognizer.wait(1000);
+    }
+
+    testWidgets('a click may move by the mouse slop', (tester) async {
+      await pumpMap(tester);
+      await clickMoving(tester, const Offset(6, 0));
+      expect(events, isEmpty);
+
+      await pumpMap(
+        tester,
+        gestures: const MapGestures(metrics: GestureMetrics(mouseSlop: 10)),
+      );
+      await clickMoving(tester, const Offset(6, 0));
       expect(events.single, isA<MapEventClick>());
     });
   });
@@ -320,6 +348,79 @@ void main() {
       );
       await dragUp(tester);
       expect(scrolled(tester), greaterThan(0));
+    });
+
+    group('cooperative', () {
+      const cooperative = MapGestures.cooperative();
+
+      testWidgets('a list takes one-finger drags', (tester) async {
+        await pumpMap(tester, gestures: cooperative, around: inList);
+        await dragUp(tester);
+        expect(scrolled(tester), greaterThan(0));
+        expect(
+          recognizer.results.any((result) => result.pointerGestureActive),
+          isFalse,
+        );
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+      });
+
+      testWidgets('two fingers move the map, not the list', (tester) async {
+        await pumpMap(tester, gestures: cooperative, around: inList);
+        final first = await tester.startGesture(_center);
+        final second = await tester.startGesture(
+          _center + const Offset(100, 0),
+          pointer: 2,
+        );
+        for (var i = 0; i < 20; i++) {
+          recognizer.wait(16);
+          await first.moveBy(const Offset(-5, -10));
+          await second.moveBy(const Offset(5, -10));
+        }
+        await first.up();
+        await second.up();
+        await tester.pumpAndSettle();
+        expect(scrolled(tester), 0);
+        expect(
+          recognizer.results.any((result) => result.pointerGestureActive),
+          isTrue,
+        );
+      });
+
+      testWidgets('a feature drag stays with the map', (tester) async {
+        await pumpMap(
+          tester,
+          gestures: cooperative,
+          around: inList,
+          onDragStart: (event) {
+            events.add(event);
+            event.preventDefault();
+          },
+        );
+        await dragUp(tester);
+        expect(scrolled(tester), 0);
+        expect(events.whereType<MapEventDrag>(), isNotEmpty);
+        expect(events.whereType<MapEventDragEnd>(), hasLength(1));
+      });
+
+      testWidgets('a drag that onDragStart lets pan scrolls the list', (
+        tester,
+      ) async {
+        await pumpMap(
+          tester,
+          gestures: cooperative,
+          around: inList,
+          onDragStart: events.add,
+        );
+        await dragUp(tester);
+        expect(scrolled(tester), greaterThan(0));
+        expect(events.whereType<MapEventDragStart>(), hasLength(1));
+        expect(events.whereType<MapEventDragEnd>(), hasLength(1));
+        expect(
+          recognizer.results.any((result) => result.pointerGestureActive),
+          isFalse,
+        );
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+      });
     });
   });
 

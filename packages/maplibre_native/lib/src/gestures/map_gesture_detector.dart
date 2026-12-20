@@ -38,6 +38,14 @@ abstract interface class MapGestureTarget {
 /// [MapGestureHandlers.onDragStart] decides whether it pans (see
 /// `gestures.md`). Scroll wheels, trackpad pinches and keys reach the
 /// recognizer as camera deltas.
+///
+/// With [MapGestures.cooperative], a one-finger touch drag doesn't pan, so
+/// it never claims the pointer and a scroll view around the map wins it,
+/// and a scroll wheel without Ctrl or Cmd leaves the signal to the scroll
+/// view. The detector shows a hint over the map while it lets one pass.
+///
+/// A mouse over a map that a drag pans shows the grab cursor, and the
+/// grabbing cursor while its primary button is down or it drags a feature.
 class MapGestureDetector extends StatefulWidget {
   /// Creates a map gesture detector.
   const MapGestureDetector({
@@ -76,14 +84,36 @@ class MapGestureDetector extends StatefulWidget {
 
 /// A pointer that went down on the map.
 class _Pointer {
-  _Pointer({required this.secondary, required this.position});
+  _Pointer({
+    required this.mouse,
+    required this.secondary,
+    required this.position,
+    this.cooperative = false,
+    this.defers = false,
+  }) : origin = position;
+
+  /// Whether it is a mouse.
+  final bool mouse;
 
   /// Whether it is the secondary mouse button, whose tap is a secondary
   /// click.
   final bool secondary;
 
+  /// Whether it is a lone touch that [MapGestures.cooperative] leaves to
+  /// the page.
+  final bool cooperative;
+
+  /// Whether its drag waits for `onDragStart`.
+  final bool defers;
+
+  /// Where it went down.
+  final Offset origin;
+
   /// Where it is.
   Offset position;
+
+  /// Whether its drag showed the cooperative hint.
+  bool hinted = false;
 }
 
 /// A tap that the recognizer reported.
@@ -131,6 +161,19 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
   /// The box that a box-zoom drag draws.
   Rect? _box;
 
+  /// Whether the recognizer's latest result reported a pointer gesture that
+  /// drives the camera.
+  var _gestureActive = false;
+
+  /// The mouse pointer that shows the grabbing cursor.
+  int? _grabPointer;
+
+  /// The cooperative hint that shows or fades out, whether it shows, and
+  /// the timer that fades it out.
+  CooperativeHint? _hint;
+  var _hintVisible = false;
+  Timer? _hintTimer;
+
   /// The scale and rotation of the running trackpad pinch so far.
   var _panZoomScale = 1.0;
   var _panZoomRotation = 0.0;
@@ -142,12 +185,21 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
 
   MapGestures get _gestures => _handlers.gestures;
 
+  /// The cooperative gestures, null while the map takes every pointer.
+  CooperativeGestures? get _cooperative => switch (_gestures) {
+    final CooperativeGestures gestures => gestures,
+    DirectGestures() => null,
+  };
+
   MapMovements get _movements => _handlers.movements;
 
   /// Whether a click waits until it can't be a double tap.
   bool get _clickWaitsForDoubleTap =>
       _handlers.onDoubleClick != null ||
       (_gestures.doubleTap != null && _movements.zoom);
+
+  /// Whether a drag with the mouse pans the map.
+  bool get _canPan => _gestures.mouseDrag != null && _movements.pan;
 
   @override
   void initState() {
@@ -169,8 +221,34 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
   @override
   void dispose() {
     widget.target.onResult = null;
+    _hintTimer?.cancel();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  /// Whether the map left the tree, where the recognizer's disposal cancels
+  /// its pointers and nothing may rebuild.
+  var _deactivated = false;
+
+  @override
+  void deactivate() {
+    _deactivated = true;
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _deactivated = false;
+  }
+
+  /// Runs [change], and rebuilds unless the map left the tree.
+  void _update(VoidCallback change) {
+    if (_deactivated || !mounted) {
+      change();
+    } else {
+      setState(change);
+    }
   }
 
   void _applyOptions() {
@@ -182,6 +260,8 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
     final onPointerMove = _handlers.onPointerMove;
     final onPointerLeave = _handlers.onPointerLeave;
     final box = _box;
+    final cooperative = _cooperative;
+    final hint = _hint;
     // The whole map takes part in gestures, whatever its child hit-tests. The
     // opaque listener is the outermost widget, so that the map reports the
     // hit to its ancestors: a MouseRegion that isn't opaque reports a miss,
@@ -206,6 +286,12 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
       // comes or goes.
       child: MouseRegion(
         opaque: false,
+        // The cursors of the app's widgets on the map come first.
+        cursor: _grabPointer != null
+            ? SystemMouseCursors.grabbing
+            : _canPan
+            ? SystemMouseCursors.grab
+            : MouseCursor.defer,
         onExit: switch (onPointerLeave) {
           final onPointerLeave? => (_) => onPointerLeave(
             const MapEventPointerLeave(),
@@ -255,6 +341,29 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
                       ),
                     ),
                   ),
+                if (cooperative != null && hint != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: AnimatedOpacity(
+                        opacity: _hintVisible ? 1 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        onEnd: () {
+                          if (!_hintVisible) setState(() => _hint = null);
+                        },
+                        child: Builder(
+                          builder: (context) {
+                            final text = cooperative.textOf(hint);
+                            return cooperative.hintBuilder?.call(
+                                  context,
+                                  hint,
+                                  text,
+                                ) ??
+                                _CooperativeHintOverlay(text);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -285,6 +394,11 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
     final secondary = mouse && event.buttons == kSecondaryMouseButton;
     final gestures = _gestures;
     final movements = _movements;
+    // A lone touch drag scrolls the page instead; a second finger moves the
+    // map.
+    final cooperative =
+        gestures is CooperativeGestures && !mouse && _pointers.isEmpty;
+    if (!mouse && _pointers.isNotEmpty) _hideHint();
     final mln.GestureDragAction dragAction;
     var flags = mln.GesturePointerFlag.none;
     if (_held) {
@@ -301,6 +415,8 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
       // keys make it rotate or draw a box.
       dragAction = _handlers.reportsDrags && _modes == mln.GestureMode.none
           ? mln.GestureDragAction.defer
+          : cooperative
+          ? mln.GestureDragAction.none
           : mln.GestureDragAction.pan;
       if (!mouse &&
           (gestures.pinch != null || gestures.twoFingerDrag != null)) {
@@ -311,9 +427,15 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
       }
     }
     _pointers[event.pointer] = _Pointer(
+      mouse: mouse,
       secondary: secondary,
       position: event.localPosition,
+      cooperative: cooperative && !_held,
+      defers: dragAction == mln.GestureDragAction.defer,
     );
+    if (mouse && !secondary && _modes == mln.GestureMode.none && _canPan) {
+      setState(() => _grabPointer = event.pointer);
+    }
     widget.target.handle(
       mln.GestureInput.pointerDown(
         mln.GesturePointerDown(
@@ -340,6 +462,7 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
         ),
       ),
     );
+    _hintBlocked(pointer);
     if (event.pointer != _dragPointer) return;
     final onDrag = _handlers.onDrag;
     if (onDrag == null) return;
@@ -378,6 +501,7 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
 
   void _release(int id, _Pointer pointer) {
     if (id == _dragPointer) _endDrag(position: pointer.position);
+    if (id == _grabPointer) _update(() => _grabPointer = null);
     _released[id] = pointer.secondary;
     while (_released.length > _maxReleased) {
       _released.remove(_released.keys.first);
@@ -407,6 +531,7 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
 
   void _onResult(mln.GestureResult result) {
     if (!mounted) return;
+    _gestureActive = result.pointerGestureActive;
     if (result.pointerGestureActive) _arena?.claim();
     for (final event in result.events) {
       switch (event) {
@@ -563,19 +688,23 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
   /// recognizer once `onDragStart` is done whether it pans.
   void _onDragPending(mln.GestureDragPending pending) {
     final id = pending.id;
-    if (!_pointers.containsKey(id)) return;
+    final pointer = _pointers[id];
+    if (pointer == null) return;
     MapEventDragStart? event;
     _handlers.emit(pending.origin.toOffset(), (point, screenPoint) {
       event = MapEventDragStart(point: point, screenPoint: screenPoint);
     });
     final drag = event;
     if (drag == null) {
-      _decide(id, pan: true);
+      _settle(id, pan: true);
       return;
     }
     // The drag is the map's now, also when it holds the camera, so that a
-    // scroll view around the map doesn't take it.
-    _arena?.claim();
+    // scroll view around the map doesn't take it. A cooperative touch waits
+    // for onDragStart: only a drag that it prevented, such as a feature
+    // drag, is the map's.
+    if (!pointer.cooperative) _arena?.claim();
+    if (pointer.mouse) setState(() => _grabPointer = id);
     _dragPointer = id;
     _drag = drag;
     final onDragStart = _handlers.onDragStart;
@@ -592,19 +721,34 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
             return;
           }
           _dragDeciding = false;
-          _decide(id, pan: !drag.defaultPrevented);
+          _settle(id, pan: !drag.defaultPrevented);
         }),
       );
     } else {
-      _decide(id, pan: !drag.defaultPrevented);
+      _settle(id, pan: !drag.defaultPrevented);
+    }
+  }
+
+  /// Decides the deferred drag of [id]. A cooperative touch claims a drag
+  /// that doesn't pan, and leaves one that would pan to the page.
+  void _settle(int id, {required bool pan}) {
+    final pointer = _pointers[id];
+    if (pointer == null || !pointer.cooperative) {
+      _decide(id, pan: pan);
+    } else if (pan) {
+      _decide(id, pan: false, hold: false);
+      _hintBlocked(pointer, force: true);
+    } else {
+      _arena?.claim();
+      _decide(id, pan: false);
     }
   }
 
   /// Tells the recognizer whether the deferred drag of [id] pans, from where
   /// it went down, or leaves the map where it is.
-  void _decide(int id, {required bool pan}) {
+  void _decide(int id, {required bool pan, bool hold = true}) {
     if (!mounted || !_pointers.containsKey(id)) return;
-    if (!pan) _held = true;
+    if (!pan && hold) _held = true;
     widget.target.handle(
       mln.GestureInput.dragDecision(
         mln.GestureDragDecision(
@@ -668,6 +812,11 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
     switch (event) {
       case PointerScrollEvent(:final scrollDelta)
           when _gestures.scrollWheel != null:
+        if (_cooperative != null && !_zoomKeyPressed) {
+          // Leaves the signal to a scroll view around the map.
+          if (scrollDelta.dy != 0) _showHint(CooperativeHint.scrollWheel);
+          return;
+        }
         final scale = MapGestureDetector.wheelPixelScale(
           isWeb: kIsWeb,
           platform: defaultTargetPlatform,
@@ -704,13 +853,30 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
     final rotation = event.rotation - _panZoomRotation;
     _panZoomScale = event.scale;
     _panZoomRotation = event.rotation;
-    final zoom = movements.zoom && scale > 0 && scale.isFinite
+    var zoom = movements.zoom && scale > 0 && scale.isFinite
         ? log(scale) / ln2
         : 0.0;
+    // A cooperative map only zooms by a pinch. Its two-finger scroll zooms
+    // by the vertical pan while Ctrl or Cmd is held, as a wheel does and as
+    // a trackpad scroll does in MapLibre GL JS, whose trackpad scrolls are
+    // wheel events.
+    final cooperative = _cooperative != null;
+    final keyPressed = cooperative && _zoomKeyPressed;
+    final blocked = cooperative && !keyPressed;
     // A clockwise twist is a positive rotation in Flutter and turns the
     // map's content with the fingers.
-    final bearing = movements.rotate ? -rotation * 180 / pi : 0.0;
-    final pan = movements.pan ? event.localPanDelta : Offset.zero;
+    final bearing = movements.rotate && !blocked ? -rotation * 180 / pi : 0.0;
+    final pan = movements.pan && !cooperative
+        ? event.localPanDelta
+        : Offset.zero;
+    final scrollWheel = _gestures.scrollWheel;
+    if (keyPressed && scrollWheel != null && movements.zoom) {
+      // Fingers that move up scroll the page down, which zooms out.
+      zoom += event.localPanDelta.dy * scrollWheel.zoomPerPixel;
+    }
+    if (blocked && zoom == 0 && event.localPanDelta != Offset.zero) {
+      _showHint(CooperativeHint.scrollWheel);
+    }
     if (zoom == 0 && bearing == 0 && pan == Offset.zero) return;
     _delta(
       pan: pan,
@@ -726,6 +892,52 @@ class _MapGestureDetectorState extends State<MapGestureDetector> {
     widget.target.handle(
       const mln.GestureInput.deltaEnd(mln.GestureDeltaEnd()),
     );
+  }
+
+  /// Whether Ctrl or Cmd is held, which lets a cooperative map zoom with
+  /// the wheel.
+  bool get _zoomKeyPressed {
+    final keyboard = HardwareKeyboard.instance;
+    return keyboard.isControlPressed || keyboard.isMetaPressed;
+  }
+
+  // Cooperative hints
+
+  /// Shows the touch hint once the lone touch [pointer] that the map leaves
+  /// to the page drags past its slop, and keeps it while the drag goes on.
+  /// A drag that waits for `onDragStart` shows it only once that decided
+  /// ([force]).
+  void _hintBlocked(_Pointer pointer, {bool force = false}) {
+    if (!pointer.cooperative || _pointers.length != 1) return;
+    if (!force && !pointer.hinted) {
+      if (pointer.defers || _gestureActive) return;
+      final slop = _gestures.metrics.touchSlop;
+      if ((pointer.position - pointer.origin).distance <= slop) return;
+    }
+    pointer.hinted = true;
+    _showHint(CooperativeHint.touch);
+  }
+
+  /// Shows [hint] until [CooperativeGestures.hintDuration] passed without
+  /// another call.
+  void _showHint(CooperativeHint hint) {
+    final cooperative = _cooperative;
+    if (cooperative == null) return;
+    _hintTimer?.cancel();
+    _hintTimer = Timer(cooperative.hintDuration, _hideHint);
+    if (_hint == hint && _hintVisible) return;
+    setState(() {
+      _hint = hint;
+      _hintVisible = true;
+    });
+  }
+
+  /// Fades the hint out.
+  void _hideHint() {
+    _hintTimer?.cancel();
+    _hintTimer = null;
+    if (!mounted || !_hintVisible) return;
+    setState(() => _hintVisible = false);
   }
 
   /// Moves the camera by the arrow, `+` and `-` keys, as in MapLibre GL JS.
@@ -908,4 +1120,27 @@ class _LongClickSemantics extends SemanticsGestureDelegate {
       null => null,
     };
   }
+}
+
+/// The default hint of [CooperativeGestures]: its text in white on a dark
+/// veil over the map.
+class _CooperativeHintOverlay extends StatelessWidget {
+  const _CooperativeHintOverlay(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0x99000000),
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 20),
+        ),
+      ),
+    ),
+  );
 }
