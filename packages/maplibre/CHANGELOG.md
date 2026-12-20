@@ -25,6 +25,8 @@
 - `MapGestures` takes one options class per gesture (`PinchGesture`,
   `TapZoomGesture`, …) instead of a `bool`, and `null` turns a gesture off.
   The options set the zoom levels, speeds and anchors of each gesture.
+  `MapGestures` is sealed: `MapGestures()` and `MapGestures.none()` create
+  `DirectGestures`.
 - `PinchGesture.rotateThreshold` (was `MapGestures.rotateThreshold`) is in
   logical pixels (25 by default), and a secondary drag turns the map the
   same way above and below the center.
@@ -51,6 +53,15 @@
 
 ### Features
 
+- `MapGestures.cooperative()` (`CooperativeGestures`) leaves one-finger
+  drags and plain scroll wheel turns to the page around the map, with a hint
+  over the map ([#653](https://github.com/maplibre/flutter-maplibre/issues/653)).
+- `MapGestures.metrics` (`GestureMetrics`), `PinchGesture.zoomThreshold`
+  and `TwoFingerDragGesture.slop` tune the slops, the double tap and long
+  press timing and the pinch thresholds
+  ([#653](https://github.com/maplibre/flutter-maplibre/issues/653)).
+- A mouse over a map shows the grab cursor, and grabbing while it drags
+  ([#601](https://github.com/maplibre/flutter-maplibre/issues/601)).
 - `MapControlButtons` can show globe, terrain and fullscreen toggles
   ([#664](https://github.com/maplibre/flutter-maplibre/issues/664)).
 - `MarkerLayer.cluster` and `CircleLayer.cluster` (`LayerCluster`) group

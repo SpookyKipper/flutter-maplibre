@@ -3,6 +3,7 @@ import 'package:maplibre_example/animated_markers_page.dart';
 import 'package:maplibre_example/animation_page.dart';
 import 'package:maplibre_example/controller_page.dart';
 import 'package:maplibre_example/controls_page.dart';
+import 'package:maplibre_example/cooperative_gestures_page.dart';
 import 'package:maplibre_example/debugging_page.dart';
 import 'package:maplibre_example/events_page.dart';
 import 'package:maplibre_example/features_query_page.dart';
@@ -104,6 +105,11 @@ class MenuPage extends StatelessWidget {
                           label: 'Gestures',
                           iconData: Icons.back_hand,
                           location: GesturesPage.location,
+                        ),
+                        const ItemCard(
+                          label: 'Cooperative Gestures',
+                          iconData: Icons.swipe_vertical,
+                          location: CooperativeGesturesPage.location,
                         ),
                         const ItemCard(
                           label: 'Events',

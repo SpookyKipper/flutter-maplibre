@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/animation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
@@ -525,7 +524,7 @@ void main() {
       const all = MapGestures();
       const none = MapGestures.none();
       List<Object?> values(MapGestures g) => [
-        g.drag,
+        g.mouseDrag,
         g.pinch,
         g.scrollWheel,
         g.doubleTap,
@@ -567,6 +566,57 @@ void main() {
       expect(
         const MapGestures(scrollWheel: null).toString(),
         contains('scrollWheel: null'),
+      );
+    });
+
+    test('cooperative turns every gesture on by default', () {
+      const gestures = MapGestures.cooperative();
+      expect(gestures, isA<CooperativeGestures>());
+      expect([
+        gestures.mouseDrag,
+        gestures.pinch,
+        gestures.scrollWheel,
+        gestures.doubleTap,
+        gestures.doubleTapDrag,
+        gestures.twoFingerTap,
+        gestures.secondaryDrag,
+        gestures.twoFingerDrag,
+        gestures.boxZoom,
+        gestures.keyboard,
+      ], everyElement(isNotNull));
+      expect(const MapGestures(), isA<DirectGestures>());
+      expect(const MapGestures.none(), isA<DirectGestures>());
+    });
+
+    test('cooperative compares by value, apart from the hint builder', () {
+      Widget a(BuildContext context, CooperativeHint hint, String text) =>
+          Text(text);
+      Widget b(BuildContext context, CooperativeHint hint, String text) =>
+          Text(hint.name);
+      final first = MapGestures.cooperative(
+        touchHint: 'a',
+        hintDuration: Duration(milliseconds: zero().toInt()),
+        hintBuilder: a,
+      );
+      const second = MapGestures.cooperative(
+        touchHint: 'a',
+        hintDuration: Duration.zero,
+      );
+      expect(first, second);
+      expect(first.hashCode, second.hashCode);
+      expect(second, isNot(const MapGestures.cooperative()));
+      expect(
+        const MapGestures.cooperative(mouseDrag: null),
+        isNot(const MapGestures.cooperative()),
+      );
+      expect(const MapGestures.cooperative(), isNot(const MapGestures()));
+      expect(
+        MapGestures.cooperative(hintBuilder: b),
+        const MapGestures.cooperative(),
+      );
+      expect(
+        const MapGestures.cooperative(touchHint: 'x').toString(),
+        allOf(startsWith('MapGestures.cooperative('), contains('touchHint: x')),
       );
     });
 
@@ -779,6 +829,30 @@ void main() {
           doubleTap: null,
           pinch: PinchGesture(rotateThreshold: 3),
         ),
+      );
+    });
+
+    test('keeps its own mode and only turns gestures off', () {
+      const cooperative = MapGestures.cooperative(touchHint: 'a');
+      expect(
+        cooperative.restrictedBy(
+          const MapGestures(drag: null, doubleTap: null),
+        ),
+        const MapGestures.cooperative(
+          mouseDrag: null,
+          doubleTap: null,
+          touchHint: 'a',
+        ),
+      );
+      expect(
+        const MapGestures(pinch: null).restrictedBy(cooperative),
+        const MapGestures(pinch: null),
+      );
+      expect(
+        const MapGestures().restrictedBy(
+          const MapGestures.cooperative(mouseDrag: null),
+        ),
+        const MapGestures(drag: null),
       );
     });
   });
