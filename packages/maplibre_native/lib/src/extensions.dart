@@ -928,13 +928,26 @@ extension GestureAnchorExt on GestureAnchor {
 /// Extension methods for [MapGestures].
 extension MapGesturesExt on MapGestures {
   /// The options of the map's gesture recognizer for these gestures and
-  /// [movements]. The slops and the eases of discrete steps keep the
-  /// recognizer's defaults, and the glide after a release is a map option,
+  /// [movements]. The eases of discrete steps keep the recognizer's
+  /// defaults, and the glide after a release is a map option,
   /// [MapOptions.momentum]. The recognizer reports double taps without
   /// zooming: the map zooms itself, after asking `onDoubleClick`, and only
   /// for double taps of the primary button. The scroll wheel and the
-  /// keyboard are the detector's own.
+  /// keyboard are the detector's own. A drag pans by [mouseDrag]: in
+  /// [CooperativeGestures], the detector keeps a lone touch from panning.
+  ///
+  /// mln-rs rejects the whole options for a negative double tap interval or
+  /// a long press that isn't positive, which the const [GestureMetrics]
+  /// can't assert, so they are asserted here and clamped in release builds.
   mln.GestureOptions toMln(MapMovements movements) {
+    assert(
+      !metrics.doubleTapInterval.isNegative,
+      'GestureMetrics.doubleTapInterval must not be negative',
+    );
+    assert(
+      metrics.longPressDuration > Duration.zero,
+      'GestureMetrics.longPressDuration must be positive',
+    );
     final pinch = this.pinch;
     final secondaryDrag = this.secondaryDrag;
     final twoFingerDrag = this.twoFingerDrag;
@@ -950,7 +963,7 @@ extension MapGesturesExt on MapGestures {
       ),
       gestures: mln.GestureBehaviorOptions(
         drag: mln.GestureDragOptions(
-          pan: drag != null,
+          pan: mouseDrag != null,
           rotateBearingPerPx: secondaryDrag?.bearingPerPixel,
           rotatePitchPerPx: secondaryDrag?.pitchPerPixel,
           rotateAnchor: secondaryDrag?.anchor.toMln(),
@@ -983,7 +996,22 @@ extension MapGesturesExt on MapGestures {
               : boxZoom.duration.inMicroseconds / 1000,
         ),
       ),
-      metrics: mln.GestureMetrics(pinchRotateThreshold: pinch?.rotateThreshold),
+      metrics: mln.GestureMetrics(
+        touchSlop: metrics.touchSlop,
+        pointerSlop: metrics.mouseSlop,
+        doubleTapSlop: metrics.doubleTapSlop,
+        doubleTapIntervalMs: math.max(
+          0,
+          metrics.doubleTapInterval.inMicroseconds / 1000,
+        ),
+        longPressMs: math.max(
+          1,
+          metrics.longPressDuration.inMicroseconds / 1000,
+        ),
+        pinchZoomThreshold: pinch?.zoomThreshold,
+        pinchRotateThreshold: pinch?.rotateThreshold,
+        pinchPitchSlop: twoFingerDrag?.slop,
+      ),
     );
   }
 }
