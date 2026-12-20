@@ -1,6 +1,7 @@
 import 'package:maplibre_example/animated_markers_page.dart';
 import 'package:maplibre_example/animation_page.dart';
 import 'package:maplibre_example/controller_page.dart';
+import 'package:maplibre_example/controls_page.dart';
 import 'package:maplibre_example/debugging_page.dart';
 import 'package:maplibre_example/events_page.dart';
 import 'package:maplibre_example/features_query_page.dart';
@@ -21,6 +22,7 @@ import 'package:maplibre_example/offline_page.dart';
 import 'package:maplibre_example/parameters_page.dart';
 import 'package:maplibre_example/paused_rendering_page.dart';
 import 'package:maplibre_example/pmtiles_page.dart';
+import 'package:maplibre_example/popup_page.dart';
 import 'package:maplibre_example/resource_provider_page.dart';
 import 'package:maplibre_example/style_images_page.dart';
 import 'package:maplibre_example/style_layers_circle_page.dart';
@@ -74,6 +76,8 @@ class MyApp extends StatelessWidget {
         GesturesPage.location: (context) => const GesturesPage(),
         EventsPage.location: (context) => const EventsPage(),
         StyledMapPage.location: (context) => const StyledMapPage(),
+        PopupPage.location: (context) => const PopupPage(),
+        ControlsPage.location: (context) => const ControlsPage(),
         UserLocationPage.location: (context) => const UserLocationPage(),
         PausedRenderingPage.location: (context) => const PausedRenderingPage(),
         DebuggingPage.location: (context) => const DebuggingPage(),

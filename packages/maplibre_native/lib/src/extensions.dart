@@ -29,6 +29,13 @@ final mln.RuntimeEventFlag _baseEventMask =
     mln.RuntimeEventFlag.mapGlyphsError |
     mln.RuntimeEventFlag.mapSpriteError;
 
+/// Extension methods for [Locale].
+extension LocaleExt on Locale {
+  /// The BCP 47 tag of this locale for the `textLanguage` of a map, or an
+  /// empty string for `und`, which keeps the style's own label forms.
+  String toMln() => languageCode == 'und' ? '' : toLanguageTag();
+}
+
 /// Extension methods for [mln.LogSeverity].
 extension MlnLogSeverityExt on mln.LogSeverity {
   /// The [MapLogSeverity] of this severity.
@@ -491,6 +498,57 @@ extension AlignmentExt on Alignment {
 extension MlnFocusExt on mln.Focus {
   /// This camera focus as an [Alignment].
   Alignment toAlignment() => Alignment(x * 2 - 1, y * 2 - 1);
+}
+
+/// The native camera of a [CameraUpdate].
+extension CameraUpdateExt on CameraUpdate {
+  /// The native camera that this update moves [map] to. Fits are resolved
+  /// at the map's size.
+  Future<mln.CameraOptions> toMlnOn(mln.MapHandle map) async {
+    final update = this;
+    switch (update) {
+      case CameraUpdatePosition():
+        return update.toMln();
+      case CameraUpdateLookAt():
+        final view = map.getSnapshot().view;
+        return update.toMln(
+          height: view.extent.height.toDouble(),
+          fieldOfView: view.camera.fieldOfView,
+        );
+      case CameraUpdateFit():
+        return map.cameraForArea(
+          switch (update) {
+            CameraUpdateBounds(:final bounds) => mln.CameraFitArea.bounds(
+              bounds.toMln(),
+            ),
+            CameraUpdatePoints(:final points) =>
+              points.isEmpty
+                  ? throw ArgumentError.value(
+                      points,
+                      'points',
+                      'must not be empty',
+                    )
+                  : mln.CameraFitArea.coordinates(
+                      mln.CameraFitCoordinates(
+                        coordinates: [
+                          for (final point in points) point.toMln(),
+                        ],
+                      ),
+                    ),
+            CameraUpdateGeometry(:final geometry) =>
+              mln.CameraFitArea.geometryJson(jsonDecode(geometry.toText())),
+          },
+          fitOptions: mln.CameraFitOptions(
+            margin: update.margin.toMln(),
+            focus: update.focus?.toMln(),
+            center: update.center?.toMln(),
+            bearing: update.bearing,
+            pitch: update.pitch,
+            maxZoom: update.maxZoom,
+          ),
+        );
+    }
+  }
 }
 
 /// Extension methods for the [CameraUpdatePosition] class.

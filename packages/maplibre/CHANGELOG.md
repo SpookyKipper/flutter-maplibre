@@ -55,6 +55,8 @@
   sprites and other resources of maps from Dart, by URL prefix, also on
   custom schemes such as `app://`
   ([#610](https://github.com/maplibre/flutter-maplibre/issues/610)).
+- `MapControlButtons` can show globe, terrain and fullscreen toggles
+  ([#664](https://github.com/maplibre/flutter-maplibre/issues/664)).
 - `MarkerLayer.cluster` and `CircleLayer.cluster` (`LayerCluster`) group
   close points into clusters drawn as circles with their count, and
   `WidgetLayer.cluster` (`WidgetLayerCluster`, `MarkerCluster`) groups close
@@ -128,6 +130,8 @@
   `FillStyleLayer.roundedCornerDistance`, `RasterStyleLayer.layerBlend`,
   more blend modes, `VectorSource.sparse` and the roof properties of
   `FillExtrusionStyleLayer`.
+- `MapSnapshotter.takeSnapshot()` renders a style to a PNG image without a
+  map on screen, for thumbnails or PDFs.
 
 ### Bug Fixes
 

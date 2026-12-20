@@ -23,6 +23,15 @@ FrameTarget _createTarget(LogicalExtent extent) {
   return createDesktopTarget();
 }
 
+/// The device that the maps of the current platform render with, which the
+/// targets of [_createTarget] use too, for maps without a Flutter texture
+/// such as the ones of `MapSnapshotter`. Null where the C library picks it.
+GpuDeviceHandle? mapGpuDevice() {
+  if (Platform.isAndroid) return androidGpuDevice();
+  if (Platform.isIOS || Platform.isMacOS) return darwinGpuDevice;
+  return desktopGpuDevice;
+}
+
 /// Renders one MapLibre map into a Flutter texture.
 ///
 /// The [FrameTarget] of each platform decides how frames reach Flutter: see
