@@ -385,6 +385,49 @@ void main() {
       );
       expect(glyphs, isNot(const MapOptions()));
     });
+
+    test('compares the fallback fonts by value', () {
+      // New lists every time, to compare them by value.
+      MapOptions fonts() => MapOptions(
+        fallbackFonts: [
+          const FontFace(url: 'https://example.com/a.ttf'),
+          FontFace(
+            url: 'https://example.com/b.ttf',
+            unicodeRange: List.of(const ['U+0900']),
+          ),
+        ],
+      );
+      expect(fonts(), fonts());
+      expect(fonts().hashCode, fonts().hashCode);
+      expect(fonts(), isNot(const MapOptions()));
+      expect(const MapOptions(systemFonts: false), isNot(const MapOptions()));
+    });
+  });
+
+  group('FontFace', () {
+    test('compares by value', () {
+      const font = FontFace(url: 'https://example.com/a.ttf');
+      expect(font, font);
+      expect(font, const FontFace(url: 'https://example.com/a.ttf'));
+      expect(
+        font,
+        isNot(
+          const FontFace(
+            url: 'https://example.com/a.ttf',
+            unicodeRange: ['U+0900'],
+          ),
+        ),
+      );
+      expect(
+        font.toString(),
+        'FontFace(url: https://example.com/a.ttf, unicodeRange: [])',
+      );
+      const asset = FontFace.asset('fonts/a.ttf');
+      expect(asset, const FontFace.asset('fonts/a.ttf'));
+      expect(asset.hashCode, const FontFace.asset('fonts/a.ttf').hashCode);
+      expect(asset, isNot(const FontFace(url: 'fonts/a.ttf')));
+      expect(asset.toString(), 'FontFace.asset(fonts/a.ttf, unicodeRange: [])');
+    });
   });
 
   group('CameraPosition', () {

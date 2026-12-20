@@ -9,7 +9,8 @@ description: 'Map options, camera updates and animations, gestures, feature quer
 ## Map options
 
 `MapOptions` configures a `MapLibreMap`. Every option except `initCamera`,
-`localIdeographs`, `textLanguage` and `tiles.cache` can change at any time,
+`localIdeographs`, `fallbackFonts`, `systemFonts`, `textLanguage` and
+`tiles.cache` can change at any time,
 for example with `setState()`, and the map follows:
 
 ```dart
@@ -46,7 +47,9 @@ MapLibreMap(
 | `movements`             | What the user may change, see [Gestures](#gestures).                            |
 | `gestures`              | Which gestures move the map, see [Gestures](#gestures).                         |
 | `tiles`                 | Which tiles the map loads and keeps, see [Tiles and memory](#tiles-and-memory). |
-| `localIdeographs` | Draw CJK ideographs, kana and Hangul with the device's fonts instead of downloading the style's glyphs. Defaults to `true`; `false` draws the style's glyphs. Only read once. |
+| `localIdeographs` | Draw CJK ideographs, kana and Hangul with local fonts instead of downloading the style's glyphs. Defaults to `true`; `false` draws the style's glyphs. Only read once. |
+| `fallbackFonts` | Font files for the text the style's glyphs can't draw, such as Devanagari or Myanmar, see [Fonts](#fonts). Only read once. |
+| `systemFonts` | Whether the device's fonts draw what the style's glyphs and `fallbackFonts` don't. Defaults to `true`. Only read once. |
 | `textLanguage` | The language whose letter forms the fonts draw labels in, such as Serbian Cyrillic or Traditional Chinese. Defaults to the app's locale. Only read once. |
 
 ### Camera limits
@@ -476,6 +479,44 @@ MapLibreMap(
 
 `MapController.isRenderingPaused` and the `onRenderingChanged` callback tell
 whether the map renders.
+
+## Fonts
+
+The map draws labels with the style's glyphs, which it downloads from the
+style's `glyphs` URL. Those can't shape complex scripts such as Devanagari,
+Myanmar or Khmer, and leave out characters they don't have. The map draws
+such text with local fonts instead: the font files of
+`MapOptions.fallbackFonts`, then the device's fonts. On web, the browser
+draws what the fallback fonts don't.
+
+```dart
+MapOptions(
+  fallbackFonts: [
+    // A font that the app bundles, listed under `flutter: assets:` in its
+    // pubspec.yaml.
+    FontFace.asset(
+      'assets/fonts/NotoSansDevanagari-Regular.ttf',
+      unicodeRange: ['U+0900-097F'],
+    ),
+    FontFace(url: 'https://example.com/NotoSansMyanmar-Regular.ttf'),
+  ],
+  // The same labels on every device, for example in screenshot tests.
+  systemFonts: false,
+)
+```
+
+`FontFace(url:)` takes a URL with its scheme, such as `https://`, or
+`file://` except on web. `unicodeRange` takes CSS `unicode-range` values,
+such as `U+0900-097F`, and defaults to every character of the font. Each
+character comes from the first font whose range covers it. If that font
+fails to load, for example from a wrong URL or without network, the fonts
+after it don't draw the character either, so give a downloaded font a
+narrow range or list it after the bundled ones.
+
+With `localIdeographs` (on by default), local fonts also draw CJK
+ideographs, kana and Hangul. `systemFonts: false` leaves out the device's
+fonts, so labels look the same everywhere but text that no glyph or
+fallback font has stays empty.
 
 ## Tiles and memory
 

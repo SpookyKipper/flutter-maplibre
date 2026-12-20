@@ -134,6 +134,8 @@ final class MapRenderer {
   static Future<MapRenderer> create({
     required LogicalExtent extent,
     required bool localIdeographs,
+    String fallbackFontFaces = '',
+    bool systemFonts = true,
     String textLanguage = '',
     bool tileCache = true,
     RuntimeEventFlag? eventMask,
@@ -168,6 +170,8 @@ final class MapRenderer {
           initialExtent: extent,
           eventMask: eventMask,
           localIdeographsEnabled: localIdeographs,
+          fallbackFontFaces: fallbackFontFaces,
+          systemFontsEnabled: systemFonts,
           textLanguage: textLanguage,
           tileCacheEnabled: tileCache,
         ),

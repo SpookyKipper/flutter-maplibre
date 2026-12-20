@@ -76,3 +76,12 @@
   drops the label placement, so labels fade in again. A sleeping Android map
   therefore keeps its Surface instead of releasing it, and a Surface that
   Flutter replaces (a resize, a memory trim) still costs the placement.
+- **A fallback font face that fails to load (a missing file, no network)
+  blanks the characters of its `unicode-range` instead of falling through to
+  the next face that covers them** (0.202612.5). The map takes each
+  character from the first face whose range covers it. The docs of
+  `MapOptions.fallbackFonts` say so. The C library doesn't resolve Flutter
+  assets either (`asset://` reads the runtime's asset path, which the plugin
+  doesn't set, and the assets sit inside the app bundle on Android and
+  iOS), so `FontFace.asset` copies the asset to the app's cache directory
+  and passes its `file://` URL; on web it passes the asset's served URL.

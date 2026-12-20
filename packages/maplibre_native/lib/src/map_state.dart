@@ -208,6 +208,7 @@ class MapLibreMapStateNative extends MapLibreMapState {
             extent,
             pixelRatio,
             textLanguage: _textLanguageOf(context),
+            assets: DefaultAssetBundle.of(context),
           );
           return const SizedBox.expand();
         }
@@ -248,14 +249,19 @@ class MapLibreMapStateNative extends MapLibreMapState {
     mln.LogicalExtent extent,
     double pixelRatio, {
     required String textLanguage,
+    required AssetBundle assets,
   }) async {
     try {
+      final fallbackFontFaces = await options.fallbackFonts.toMln(assets);
+      if (_disposed) return;
       // The map takes its options, camera, and style before the session
       // renders, so its first frame shows them.
       final renderer = await MapRenderer.create(
         extent: extent,
         eventMask: _eventMask = effectiveWidget.eventMask,
         localIdeographs: options.localIdeographs,
+        fallbackFontFaces: fallbackFontFaces,
+        systemFonts: options.systemFonts,
         textLanguage: textLanguage,
         tileCache: options.tiles.cache,
         setUp: _setUp,

@@ -8,6 +8,7 @@ part 'camera_feel.dart';
 part 'camera_limits.dart';
 part 'camera_momentum.dart';
 part 'camera_view.dart';
+part 'font_face.dart';
 part 'map_gestures.dart';
 part 'map_movements.dart';
 part 'tile_loading.dart';
@@ -42,6 +43,8 @@ class MapOptions {
     this.gestures = const MapGestures(),
     this.tiles = const TileLoading(),
     this.localIdeographs = true,
+    this.fallbackFonts = const [],
+    this.systemFonts = true,
     this.textLanguage,
     this.globalState = const {},
   });
@@ -175,16 +178,54 @@ class MapOptions {
   /// settings of the map engine.
   final TileLoading tiles;
 
-  /// Whether the device's fonts draw CJK ideographs, kana and Hangul
-  /// instead of the style's glyphs. The map then downloads only the glyph
-  /// ranges of other scripts, and shows CJK labels without waiting for them.
-  /// The system's font matcher picks the font for each character and the
-  /// user's preferred languages.
+  /// Whether local fonts draw CJK ideographs, kana and Hangul instead of
+  /// the style's glyphs: the [fallbackFonts], then the device's fonts if
+  /// [systemFonts] is on. The map then downloads only the glyph ranges of
+  /// other scripts, and shows CJK labels without waiting for them. The
+  /// system's font matcher picks the device's font for each character and
+  /// the user's preferred languages.
   ///
   /// Defaults to true. False draws the style's glyphs.
   ///
   /// Read once, when the map is created.
   final bool localIdeographs;
+
+  /// Font files for the text that the style's glyphs can't draw, before the
+  /// device's fonts. Each character comes from the first font whose
+  /// [FontFace.unicodeRange] covers it; if that font fails to load, such as
+  /// on a missing file or without network, the fonts after it don't draw the
+  /// character either.
+  ///
+  /// The style's glyphs can't shape complex scripts such as Devanagari,
+  /// Myanmar or Khmer, so their labels come out broken. The map shapes such
+  /// text with these fonts, and also draws the characters that the style's
+  /// glyphs lack and, with [localIdeographs], CJK with them.
+  ///
+  /// ```dart
+  /// MapOptions(
+  ///   fallbackFonts: [
+  ///     FontFace.asset(
+  ///       'assets/fonts/NotoSansDevanagari-Regular.ttf',
+  ///       unicodeRange: ['U+0900-097F'],
+  ///     ),
+  ///     FontFace(url: 'https://example.com/NotoSansMyanmar-Regular.ttf'),
+  ///   ],
+  /// )
+  /// ```
+  ///
+  /// Defaults to none. Read once, when the map is created.
+  final List<FontFace> fallbackFonts;
+
+  /// Whether the map draws with the device's fonts what the style's glyphs
+  /// and the [fallbackFonts] don't, such as complex scripts and, with
+  /// [localIdeographs], CJK. On web, the browser draws these characters.
+  ///
+  /// Turn it off for the same labels on every device, for example in
+  /// screenshot tests: the map then draws only the style's glyphs and the
+  /// [fallbackFonts].
+  ///
+  /// Defaults to true. Read once, when the map is created.
+  final bool systemFonts;
 
   /// The language of the map's labels, for fonts that draw some letters in
   /// forms of their own for a language, such as Serbian Cyrillic or
@@ -242,6 +283,8 @@ class MapOptions {
           gestures == other.gestures &&
           tiles == other.tiles &&
           localIdeographs == other.localIdeographs &&
+          listEquals(fallbackFonts, other.fallbackFonts) &&
+          systemFonts == other.systemFonts &&
           textLanguage == other.textLanguage &&
           jsonEquals(globalState, other.globalState);
 
@@ -269,6 +312,8 @@ class MapOptions {
     gestures,
     tiles,
     localIdeographs,
+    Object.hashAll(fallbackFonts),
+    systemFonts,
     textLanguage,
     jsonHash(globalState),
   ]);

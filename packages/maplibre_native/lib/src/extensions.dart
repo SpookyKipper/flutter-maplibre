@@ -8,8 +8,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/services.dart' show AssetBundle;
 import 'package:flutter/widgets.dart' show Alignment, EdgeInsets;
 import 'package:geobase/geobase.dart' show GeometryBuilder, WGS84;
+import 'package:maplibre_native/src/font_asset.dart';
 import 'package:maplibre_native/src/mln.dart' as mln;
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
@@ -34,6 +36,52 @@ extension LocaleExt on Locale {
   /// The BCP 47 tag of this locale for the `textLanguage` of a map, or an
   /// empty string for `und`, which keeps the style's own label forms.
   String toMln() => languageCode == 'und' ? '' : toLanguageTag();
+}
+
+/// Extension methods for lists of [FontFace]s.
+extension FontFaceListExt on List<FontFace> {
+  /// These font faces as the JSON of `MapCreateOptions.fallbackFontFaces`,
+  /// in the format of a font face of a style's `font-faces`, or empty for
+  /// none. The URLs of asset fonts come from [bundle].
+  ///
+  /// Throws an [ArgumentError] for a `unicodeRange` value that is no range,
+  /// which would fail the map's creation with a less specific error. A
+  /// comma list is split into its ranges, as the C API takes one per entry.
+  Future<String> toMln(AssetBundle bundle) async {
+    if (isEmpty) return '';
+    return jsonEncode([
+      for (final face in this)
+        {
+          'url': switch (face) {
+            FontFace(:final String url) => url,
+            FontFace(:final String asset) => await fontAssetUrl(bundle, asset),
+            _ => throw StateError('$face has neither a URL nor an asset'),
+          },
+          if (face.unicodeRange.isNotEmpty)
+            'unicode-range': [
+              for (final value in face.unicodeRange)
+                for (final range in value.split(','))
+                  _unicodeRange(range.trim(), face),
+            ],
+        },
+    ]);
+  }
+
+  static final _unicodeRangePattern = RegExp(
+    r'^U\+(?:[0-9A-F]{1,6}(?:-[0-9A-F]{1,6})?|[0-9A-F]{0,5}\?{1,6})$',
+    caseSensitive: false,
+  );
+
+  static String _unicodeRange(String range, FontFace face) {
+    if (!_unicodeRangePattern.hasMatch(range)) {
+      throw ArgumentError.value(
+        range,
+        'unicodeRange',
+        'not a unicode-range such as U+0900-097F in $face',
+      );
+    }
+    return range;
+  }
 }
 
 /// Extension methods for [mln.LogSeverity].
