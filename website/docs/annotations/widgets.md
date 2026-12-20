@@ -99,6 +99,71 @@ outside of the map. For many markers that don't need to be widgets, a
 [clustered `MarkerLayer`](index.md#clusters) draws them with the map's
 style layers instead.
 
+## Popups
+
+A popup, such as a card with the name of a place the user tapped, is a
+marker of a `WidgetLayer` that takes pointers. Open it in the tap callback
+of a layer, and close it in `MapLibreMap.onClick`:
+
+```dart linenums="1"
+int? _selected;
+
+@override
+Widget build(BuildContext context) {
+  return MapLibreMap(
+    // A tap on the map closes the popup.
+    onClick: (_) => setState(() => _selected = null),
+    layers: [
+      MarkerLayer(
+        points: [for (final place in places) Feature(geometry: Point(place))],
+        iconAnchor: const .literal(IconAnchor.bottom),
+        onClick: (event) => setState(() => _selected = event.index),
+      ),
+    ],
+    children: [
+      WidgetLayer(
+        // The popup takes taps, so its buttons work.
+        allowInteraction: true,
+        markers: [
+          if (_selected case final selected?)
+            Marker(
+              point: places[selected],
+              size: const Size(240, 160),
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                // Room for the marker icon below the popup.
+                padding: const EdgeInsets.only(bottom: 48),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text('Hello'),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
+}
+```
+
+`MapLibreMap.onClick` comes before the tap callback of a layer, so a tap on
+another marker closes the open popup and then opens the popup of that
+marker. A tap on the popup itself never reaches the map. `Align` lets the
+popup size itself within the marker's `size`, and taps on the rest of that
+box pass through to the map. A widget with a decoration, such as the
+`Container` above, takes the taps on its whole box, also on its padding.
+Like every marker, the popup hides while its location lies on the far side
+of a globe.
+
+<a href="../../../demo/#/popup">Try it in the demo.</a>
+
 ## Update
 
 To add, remove or alter annotation layers, just use `setState()` like you'd do

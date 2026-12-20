@@ -1,6 +1,6 @@
 ---
 icon: lucide/gamepad-directional
-description: 'The compass, scale bar, attribution and zoom buttons, and how to place them on the map.'
+description: 'The compass, scale bar, attribution, control buttons, and how to place them on the map.'
 ---
 
 # User Interface
@@ -109,4 +109,30 @@ Set `onTrackingPressed` to show an additional location button, and `tracking`
 to the tracking of your [UserLocationLayer](user-location.md), which the button
 shows. See [User Location](user-location.md#tracking) for an example.
 
+Set `onGlobePressed`, `onTerrainPressed` or `onFullscreenPressed` to show a
+toggle for a globe, the terrain or fullscreen, and `globe`, `terrain` or
+`fullscreen` to its state; a toggle that is on swaps its colors. The app
+keeps the state and changes the map. `terrain` defaults to whether the style
+has a terrain.
+
+```dart
+StyleController? _style;
+bool _globe = false;
+
+MapLibreMap(
+  onStyleLoaded: (style) => _style = style,
+  children: [
+    MapControlButtons(
+      globe: _globe,
+      onGlobePressed: () {
+        setState(() => _globe = !_globe);
+        _style?.setProjection(.literal(_globe ? .globe : .mercator));
+      },
+    ),
+  ],
+)
+```
+
 ![Zoom Control Buttons](../assets/images/ui/zoom-buttons.jpg)
+
+<a href="../../demo/#/controls">Try the toggles in the demo.</a>

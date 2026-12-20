@@ -113,6 +113,79 @@ void main() {
       expect(icon(MapButtonIcon.locationAndHeading), findsOneWidget);
     });
 
+    testWidgets('shows the globe, terrain and fullscreen toggles', (
+      tester,
+    ) async {
+      final presses = <String>[];
+      Future<void> pumpToggles({required bool on}) => tester.pumpWidget(
+        App(
+          camera: camera,
+          controller: controller,
+          children: [
+            MapControlButtons(
+              globe: on,
+              onGlobePressed: () => presses.add('globe'),
+              terrain: on,
+              onTerrainPressed: () => presses.add('terrain'),
+              fullscreen: on,
+              onFullscreenPressed: () => presses.add('fullscreen'),
+            ),
+          ],
+        ),
+      );
+      final labels = ['Globe', 'Terrain', 'Fullscreen'];
+      List<bool> active() => [
+        for (final label in labels)
+          tester
+              .widget<MapButton>(
+                find.ancestor(
+                  of: find.bySemanticsLabel(label),
+                  matching: find.byType(MapButton),
+                ),
+              )
+              .active,
+      ];
+
+      await pumpToggles(on: false);
+      expect(icon(MapButtonIcon.globe), findsOneWidget);
+      expect(icon(MapButtonIcon.terrain), findsOneWidget);
+      expect(icon(MapButtonIcon.fullscreen), findsOneWidget);
+      expect(active(), [false, false, false]);
+      for (final label in labels) {
+        await tester.tap(find.bySemanticsLabel(label));
+      }
+      expect(presses, ['globe', 'terrain', 'fullscreen']);
+
+      // Every toggle that is on shows it the same way.
+      await pumpToggles(on: true);
+      expect(active(), [true, true, true]);
+      expect(icon(MapButtonIcon.fullscreenExit), findsOneWidget);
+    });
+
+    testWidgets('shows the terrain of the style by default', (tester) async {
+      final style = MockStyleController();
+      when(() => style.terrain).thenReturn(const StyleTerrain(sourceId: 'dem'));
+      when(() => controller.style).thenReturn(style);
+      await tester.pumpWidget(
+        App(
+          camera: camera,
+          controller: controller,
+          children: [MapControlButtons(onTerrainPressed: () {})],
+        ),
+      );
+      expect(
+        tester
+            .widget<MapButton>(
+              find.ancestor(
+                of: find.bySemanticsLabel('Terrain'),
+                matching: find.byType(MapButton),
+              ),
+            )
+            .active,
+        isTrue,
+      );
+    });
+
     testWidgets('takes custom colors', (tester) async {
       await tester.pumpWidget(
         App(

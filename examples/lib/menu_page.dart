@@ -2,6 +2,7 @@ import 'package:maplibre/maplibre.dart';
 import 'package:maplibre_example/animated_markers_page.dart';
 import 'package:maplibre_example/animation_page.dart';
 import 'package:maplibre_example/controller_page.dart';
+import 'package:maplibre_example/controls_page.dart';
 import 'package:maplibre_example/debugging_page.dart';
 import 'package:maplibre_example/events_page.dart';
 import 'package:maplibre_example/features_query_page.dart';
@@ -20,6 +21,7 @@ import 'package:maplibre_example/offline_page.dart';
 import 'package:maplibre_example/parameters_page.dart';
 import 'package:maplibre_example/paused_rendering_page.dart';
 import 'package:maplibre_example/pmtiles_page.dart';
+import 'package:maplibre_example/popup_page.dart';
 import 'package:maplibre_example/style_images_page.dart';
 import 'package:maplibre_example/style_layers_circle_page.dart';
 import 'package:maplibre_example/style_layers_fill_extrusion_page.dart';
@@ -92,6 +94,11 @@ class MenuPage extends StatelessWidget {
                           label: 'Parameters',
                           iconData: Icons.build,
                           location: ParametersPage.location,
+                        ),
+                        const ItemCard(
+                          label: 'Map Controls',
+                          iconData: Icons.tune,
+                          location: ControlsPage.location,
                         ),
                         const ItemCard(
                           label: 'Gestures',
@@ -180,6 +187,11 @@ class MenuPage extends StatelessWidget {
                           label: 'Markers',
                           iconData: Icons.location_on,
                           location: LayersMarkerPage.location,
+                        ),
+                        ItemCard(
+                          label: 'Popups',
+                          iconData: Icons.chat_bubble,
+                          location: PopupPage.location,
                         ),
                         ItemCard(
                           label: 'Clusters',
