@@ -124,6 +124,10 @@ final class OfflineManagerNative implements OfflineManager {
       (await _runtime.getOfflineRegionStatus(regionId)).toOfflineRegionStatus();
 
   @override
+  Future<OfflineRegionExpiry> getRegionExpiry({required int regionId}) async =>
+      (await _runtime.getOfflineRegionExpiry(regionId)).toOfflineRegionExpiry();
+
+  @override
   Stream<DownloadProgress> downloadRegion({
     required OfflineRegionDefinition definition,
     Map<String, Object?> metadata = const {},

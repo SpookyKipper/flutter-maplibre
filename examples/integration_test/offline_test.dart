@@ -41,6 +41,9 @@ class _TileServer {
   /// download running.
   Completer<void>? holdTiles;
 
+  /// The `Cache-Control` header of every response, if set.
+  String? cacheControl;
+
   String get _origin => 'http://127.0.0.1:${_server.port}';
 
   String get styleUrl => '$_origin/style.json';
@@ -88,6 +91,9 @@ class _TileServer {
     final kind = path.split('/')[1];
     requests[kind] = (requests[kind] ?? 0) + 1;
     final response = request.response;
+    if (cacheControl case final cacheControl?) {
+      response.headers.set(HttpHeaders.cacheControlHeader, cacheControl);
+    }
     if (path == '/style.json') {
       response.headers.contentType = ContentType.json;
       response.write(_style);
@@ -240,6 +246,53 @@ void runTests() {
       expect(status.downloadState, OfflineRegionDownloadState.inactive);
       expect(status.completedTileCount, 4);
       expect(status.progress, 1);
+    });
+
+    test('reports when the tiles of a region expire', () async {
+      server.cacheControl = 'max-age=2, must-revalidate';
+      // HTTP dates count whole seconds.
+      final before = DateTime.now().subtract(const Duration(seconds: 1));
+      final updates = await _download(manager, server);
+      final downloaded = DateTime.now();
+      final regionId = updates.last.region.id;
+
+      final fresh = await manager.getRegionExpiry(regionId: regionId);
+      final staleAfter = fresh.staleAfter!;
+      expect(staleAfter.isAfter(before), isTrue);
+      expect(
+        staleAfter.isBefore(DateTime.now().add(const Duration(seconds: 3))),
+        isTrue,
+      );
+      // must-revalidate keeps a stale tile from being used offline.
+      expect(fresh.usableOfflineUntil, isNotNull);
+      expect(fresh.staleResourceCount, 0);
+      expect(fresh.unusableResourceCount, 0);
+
+      // Every resource is stale by max-age plus the whole second of its
+      // date after the download ended.
+      await Future<void>.delayed(
+        downloaded.difference(DateTime.now()) + const Duration(seconds: 3),
+      );
+      final stale = await manager.getRegionExpiry(regionId: regionId);
+      // The style, the glyphs and the four tiles.
+      expect(stale.staleResourceCount, greaterThan(4));
+      expect(stale.unusableResourceCount, stale.staleResourceCount);
+
+      // Downloading the region again refreshes its stale resources.
+      server.cacheControl = 'max-age=3600';
+      await manager
+          .resumeDownload(regionId: regionId)
+          .last
+          .timeout(const Duration(seconds: 60));
+      final refreshed = await manager.getRegionExpiry(regionId: regionId);
+      expect(refreshed.unusableResourceCount, 0);
+      expect(refreshed.staleResourceCount, 0);
+      expect(
+        refreshed.staleAfter!.isAfter(
+          DateTime.now().add(const Duration(minutes: 50)),
+        ),
+        isTrue,
+      );
     });
 
     test(

@@ -1427,6 +1427,19 @@ void main() {
       expect(terrain(2), isNot(const StyleTerrain(sourceId: 'other')));
     });
   });
+
+  test('OfflineRegionExpiry compares by value', () {
+    OfflineRegionExpiry expiry(int stale) => OfflineRegionExpiry(
+      staleAfter: DateTime.utc(2026),
+      usableOfflineUntil: null,
+      staleResourceCount: stale,
+      unusableResourceCount: 0,
+    );
+    expect(expiry(1), expiry(1));
+    expect(expiry(1).hashCode, expiry(1).hashCode);
+    expect(expiry(1), isNot(expiry(2)));
+    expect(expiry(1).toString(), contains('staleResourceCount: 1'));
+  });
 }
 
 /// Zero, from a call and not a constant.

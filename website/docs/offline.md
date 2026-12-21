@@ -109,6 +109,23 @@ Cancelling the subscription pauses the download;
 region got, also while no download runs: the downloaded and required resources
 and tiles, their size, and whether it is complete.
 
+`manager.getRegionExpiry(regionId: id)` tells how long the resources of a
+region stay usable, as the servers' cache headers allow. `staleAfter` is when
+the first resource goes stale; maps still show a stale resource while they
+check it with the server, and a resource without cache headers is stale from
+the start. `usableOfflineUntil` is when the first resource
+stops being usable without the server, because the server requires that
+check. Download the region again before then, with `resumeDownload`, to keep
+all of it usable offline:
+
+```dart
+final expiry = await manager.getRegionExpiry(regionId: id);
+final until = expiry.usableOfflineUntil;
+if (until != null && until.difference(DateTime.now()).inDays < 5) {
+  // Ask the user to refresh the map data before the trip.
+}
+```
+
 ## Managing Offline Regions
 
 After regions are downloaded, they can be managed using methods to list, merge,

@@ -840,6 +840,23 @@ extension MlnOfflineRegionStatusExt on mln.OfflineRegionStatus {
   );
 }
 
+/// Extension methods for the [mln.OfflineRegionExpiry] class.
+extension MlnOfflineRegionExpiryExt on mln.OfflineRegionExpiry {
+  /// This expiry as an [OfflineRegionExpiry].
+  OfflineRegionExpiry toOfflineRegionExpiry() => OfflineRegionExpiry(
+    staleAfter: switch (staleAfterUnixMs) {
+      final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+      null => null,
+    },
+    usableOfflineUntil: switch (usableOfflineUntilUnixMs) {
+      final ms? => DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+      null => null,
+    },
+    staleResourceCount: staleResourceCount,
+    unusableResourceCount: unusableResourceCount,
+  );
+}
+
 /// Extension methods for the [mln.ResourceErrorReason] class.
 extension MlnResourceErrorReasonExt on mln.ResourceErrorReason {
   /// This reason as an [OfflineResourceErrorReason].

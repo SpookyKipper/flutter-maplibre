@@ -62,4 +62,28 @@ void main() {
     expect(status.progress, 0.5);
     expect(status.complete, isFalse);
   });
+
+  test('converts region expiry', () {
+    final expiry = const mln.OfflineRegionExpiry(
+      staleAfterUnixMs: 1000,
+      staleResourceCount: 2,
+      unusableResourceCount: 1,
+    ).toOfflineRegionExpiry();
+    expect(
+      expiry.staleAfter,
+      DateTime.fromMillisecondsSinceEpoch(1000, isUtc: true),
+    );
+    expect(expiry.usableOfflineUntil, isNull);
+    expect(expiry.staleResourceCount, 2);
+    expect(expiry.unusableResourceCount, 1);
+    final other = OfflineRegionExpiry(
+      staleAfter: DateTime.fromMillisecondsSinceEpoch(1000, isUtc: true),
+      usableOfflineUntil: null,
+      staleResourceCount: 2,
+      unusableResourceCount: 1,
+    );
+    expect(expiry, other);
+    expect(expiry.hashCode, other.hashCode);
+    expect(expiry.toString(), contains('staleResourceCount: 2'));
+  });
 }

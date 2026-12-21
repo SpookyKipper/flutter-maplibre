@@ -156,3 +156,69 @@ class OfflineRegionStatus {
       'requiredResourceCountIsPrecise: $requiredResourceCountIsPrecise, '
       'complete: $complete)';
 }
+
+/// How long the resources of an offline region stay usable, from
+/// [OfflineManager.getRegionExpiry].
+///
+/// Servers say with their cache headers how long a resource stays fresh; a
+/// resource without them is stale from the start. A stale resource still
+/// shows while the map checks it with the server, unless the server requires
+/// that check first (such as with `must-revalidate`): then the map can't use
+/// it offline.
+/// Download the region again ([OfflineManager.resumeDownload]) to refresh its
+/// resources.
+///
+/// {@category Offline}
+@immutable
+class OfflineRegionExpiry {
+  /// Create a new [OfflineRegionExpiry] instance.
+  const OfflineRegionExpiry({
+    required this.staleAfter,
+    required this.usableOfflineUntil,
+    required this.staleResourceCount,
+    required this.unusableResourceCount,
+  });
+
+  /// When the first of the region's resources goes stale, which may have
+  /// passed, or null if no resource ever goes stale.
+  final DateTime? staleAfter;
+
+  /// When the first of the region's resources stops being usable without the
+  /// server, which may have passed, or null if every resource stays usable
+  /// offline. Refresh the region before then to keep all of it usable
+  /// offline.
+  final DateTime? usableOfflineUntil;
+
+  /// The number of resources of the region that are stale now, tiles
+  /// included.
+  final int staleResourceCount;
+
+  /// The number of stale resources that maps can't use now without the
+  /// server.
+  final int unusableResourceCount;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OfflineRegionExpiry &&
+          runtimeType == other.runtimeType &&
+          staleAfter == other.staleAfter &&
+          usableOfflineUntil == other.usableOfflineUntil &&
+          staleResourceCount == other.staleResourceCount &&
+          unusableResourceCount == other.unusableResourceCount;
+
+  @override
+  int get hashCode => Object.hash(
+    staleAfter,
+    usableOfflineUntil,
+    staleResourceCount,
+    unusableResourceCount,
+  );
+
+  @override
+  String toString() =>
+      'OfflineRegionExpiry(staleAfter: $staleAfter, '
+      'usableOfflineUntil: $usableOfflineUntil, '
+      'staleResourceCount: $staleResourceCount, '
+      'unusableResourceCount: $unusableResourceCount)';
+}
