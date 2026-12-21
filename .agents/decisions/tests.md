@@ -43,7 +43,10 @@
   rendering, on a clock the test moves: double taps, deferred drags and the
   claim against a scroll view, so that an ffi bump that changes them fails
   there. `examples/integration_test/gestures_test.dart` checks each
-  platform's camera end to end.
+  platform's camera end to end. The recognizer stamps pointer events with
+  its own real-time clock, so a test that flings spaces its moves with a
+  busy wait instead of pumping frames, which on a slow runner take longer
+  than the 40 ms the recognizer reads as a stop.
 - **`linux/test/gl_texture_test.cc` checks the Linux zero-copy path without
   Flutter**, against stand-ins for the few Flutter functions the plugin
   calls: the GPU IDs from the EGL probe of a real window, a Vulkan device on

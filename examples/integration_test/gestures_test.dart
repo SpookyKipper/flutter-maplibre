@@ -45,6 +45,15 @@ Future<void> _mouseDrag(
   await gesture.up();
 }
 
+/// Waits [duration] of real time without giving up the thread, so that no
+/// frame comes in between. It busy-waits rather than calling `sleep`, which
+/// `dart:io` lacks on web, where this file compiles too, and which on
+/// Windows rounds up to the 15.6 ms timer tick.
+void _spin(Duration duration) {
+  final clock = Stopwatch()..start();
+  while (clock.elapsed < duration) {}
+}
+
 /// Expects [actual] at the camera [expected].
 void _expectCamera(CameraPosition actual, CameraPosition expected) {
   expect(actual.center.lon, closeTo(expected.center.lon, 1e-6));
@@ -234,37 +243,38 @@ void runTests() {
       // Away from the center, where the previous test tapped, so that the
       // first finger isn't a double tap.
       final center = map.toGlobal(map.center - const Offset(0, 150));
-      var time = Duration.zero;
       var radius = 40.0;
       var angle = 0.0;
       Offset finger(double sign) =>
           center + Offset(cos(angle), sin(angle)) * radius * sign;
       final a = await tester.createGesture();
       final b = await tester.createGesture();
-      await a.down(finger(-1), timeStamp: time);
-      await b.down(finger(1), timeStamp: time);
+      await a.down(finger(-1));
+      await b.down(finger(1));
       // Enough steps that the fling speed is measured after the recognizer
-      // has accepted the gesture, which takes a few moves. The fingers lift
-      // right after their last move: a velocity tracker reads a pause of more
-      // than 40 ms of real time as a stop.
+      // has accepted the gesture, which takes a few moves. The recognizer
+      // stamps each pointer event with its own clock, not the event's
+      // timeStamp, and reads a pause of more than 40 ms between moves as a
+      // stop. A slow runner can take longer than that to pump a frame, so
+      // the moves come 16 ms of real time apart without a frame between
+      // them, and the fingers lift right after the last one.
       const steps = 20;
       const grow = 1.04;
       const turn = 0.05;
       for (var i = 0; i < steps; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        time += const Duration(milliseconds: 16);
+        _spin(const Duration(milliseconds: 16));
         radius *= grow;
         angle += turn;
-        await a.moveTo(finger(-1), timeStamp: time);
-        await b.moveTo(finger(1), timeStamp: time);
+        await a.moveTo(finger(-1));
+        await b.moveTo(finger(1));
       }
-      await a.up(timeStamp: time);
-      await b.up(timeStamp: time);
+      await a.up();
+      await b.up();
 
       // Past what the fingers did themselves, less the twist below the
       // rotation threshold: 25 px along a circle of at least 40 px. The
-      // recognizer measures the fling speed in real time, which a slow
-      // runner stretches, so the margins past the fingers are small.
+      // moves come at a fixed real-time pace, so the fling speed doesn't
+      // depend on the runner.
       final pinched = steps * log(grow) / ln2;
       final twisted =
           steps * turn * 180 / pi -
