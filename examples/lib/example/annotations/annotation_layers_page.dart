@@ -156,6 +156,8 @@ class _AnnotationLayersPageState extends State<AnnotationLayersPage> {
               color: const .literal(Color(0xFF285DAA)),
               width: const .literal(4),
               dashArray: const .literal([2, 1]),
+              // under the names of streets and places, whatever the style
+              anchor: const .belowLabels(),
             ),
           if (_visible.contains(_Type.circle))
             CircleLayer(

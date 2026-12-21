@@ -55,6 +55,10 @@
 
 ### Features
 
+- `LayerAnchor.belowLabels()`, `belowWhere` and `aboveWhere` place a layer
+  next to the style layer that a test picks, such as below the labels of
+  whichever style is shown
+  ([#767](https://github.com/maplibre/flutter-maplibre/issues/767)).
 - `MapLibreRegistry.addSourceType` adds source types whose tiles Dart
   serves per tile as GeoJSON, MVT, MLT or images, shown through a
   `PluginSource`, and `style.sources.invalidateTiles` makes such a source

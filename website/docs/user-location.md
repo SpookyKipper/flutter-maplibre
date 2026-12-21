@@ -149,7 +149,7 @@ UserLocationLayer(
     showAccuracy: false,
   ),
   // Below the labels of the style.
-  anchor: const LayerAnchor.below('place_label'),
+  anchor: const LayerAnchor.belowLabels(),
   onClick: (location) => print('Tapped my location'),
 )
 ```

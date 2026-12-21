@@ -3,7 +3,8 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 /// A layer of [MapLibreMap.layers] for [placeLayers].
 ///
 /// `anchor` must name a layer of the style that is not one of the layers;
-/// the map passes [LayerAnchor.top] for the others. `added` is whether the
+/// the map passes [LayerAnchor.top] for the others, and resolves an anchor
+/// with a test to the layer it picks first. `added` is whether the
 /// layer's style layer was added to the style before.
 typedef PlacedLayer = ({String id, LayerAnchor anchor, bool added});
 
@@ -60,7 +61,12 @@ int _rankOf(LayerAnchor anchor) => switch (anchor) {
   LayerAnchorTop() => 0,
   LayerAnchorBottom() => 1,
   LayerAnchorBelow() || LayerAnchorAbove() => 2,
+  LayerAnchorBelowWhere() ||
+  LayerAnchorAboveWhere() => throw _unresolved(anchor),
 };
+
+ArgumentError _unresolved(LayerAnchor anchor) =>
+    ArgumentError.value(anchor, 'anchor', 'must be resolved to a layer id');
 
 /// Places the layers of [group], which share [anchor], from the top down.
 /// [ids] are the ids of the style's layers, which this keeps up to date.
@@ -103,6 +109,8 @@ void _placeGroup(
           if (other(ids[i])) return false;
         }
         return true;
+      case LayerAnchorBelowWhere() || LayerAnchorAboveWhere():
+        throw _unresolved(anchor);
     }
   }
 
@@ -124,6 +132,8 @@ void _placeGroup(
           if (other(ids[i])) return ids[i];
         }
         return null;
+      case LayerAnchorBelowWhere() || LayerAnchorAboveWhere():
+        throw _unresolved(anchor);
     }
   }
 

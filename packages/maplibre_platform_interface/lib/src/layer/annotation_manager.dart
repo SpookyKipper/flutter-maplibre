@@ -64,8 +64,10 @@ class AnnotationEntry {
     '$id-cluster-count',
   ];
 
-  /// The anchor layer that was missing when debug builds last warned.
-  String? _warnedAnchor;
+  /// The anchor problem that was last reported, so that each is reported
+  /// once: the anchor and whether its layer was missing, its test matched
+  /// no layer, or its test threw.
+  (LayerAnchor, _AnchorProblem)? _anchorProblem;
 
   @override
   String toString() => 'AnnotationEntry($id, ${layer.runtimeType})';
@@ -700,26 +702,29 @@ class AnnotationManager implements StyleOwner {
           for (final (index, id) in entry.clusterLayerIds.indexed)
             id: (entry, index),
     };
+    final placed = <PlacedLayer>[];
+    for (final entry in onStyle.values) {
+      final anchor = _anchorOf(entry, style, own);
+      placed.add((
+        id: entry.id,
+        anchor: anchor,
+        added: entry._styleLayer != null,
+      ));
+      // The clusters draw right above the points of their layer.
+      if (entry.layer.cluster != null) {
+        for (final id in entry.clusterLayerIds) {
+          placed.add((
+            id: id,
+            anchor: anchor,
+            added: entry._clusterLayers.containsKey(id),
+          ));
+        }
+      }
+    }
     final drag = _drag;
     final steps = placeLayers(
       [for (final layer in style.layers) layer.id],
-      [
-        for (final entry in onStyle.values) ...[
-          (
-            id: entry.id,
-            anchor: _anchorOf(entry, style, own),
-            added: entry._styleLayer != null,
-          ),
-          // The clusters draw right above the points of their layer.
-          if (entry.layer.cluster != null)
-            for (final id in entry.clusterLayerIds)
-              (
-                id: id,
-                anchor: _anchorOf(entry, style, own),
-                added: entry._clusterLayers.containsKey(id),
-              ),
-        ],
-      ],
+      placed,
       overlay: drag == null
           ? null
           : (id: _FeatureDrag.layerId, aboveId: drag.entry.id),
@@ -746,36 +751,91 @@ class AnnotationManager implements StyleOwner {
     }
   }
 
-  /// The anchor of [entry], or [LayerAnchor.top] if the layer it names is not
-  /// a layer of the style.
+  /// The anchor of [entry] for [placeLayers]: an anchor with a test
+  /// resolved to the style layer it picks, or [LayerAnchor.top] if the layer
+  /// it names is not a layer of the style. Each problem is reported once.
   LayerAnchor _anchorOf(
     AnnotationEntry entry,
     StyleController style,
     Set<String> own,
   ) {
+    bool candidate(StyleLayer layer) =>
+        !own.contains(layer.id) && layer.id != _FeatureDrag.layerId;
     final anchor = entry.layer.anchor;
-    final layerId = switch (anchor) {
-      LayerAnchorBelow(:final layerId) ||
-      LayerAnchorAbove(:final layerId) => layerId,
-      _ => null,
-    };
-    if (layerId == null) return anchor;
-    if (style.layers[layerId] != null &&
-        !own.contains(layerId) &&
-        layerId != _FeatureDrag.layerId) {
-      entry._warnedAnchor = null;
-      return anchor;
+    try {
+      final (resolved, problem) = _resolve(anchor, style, candidate);
+      if (problem == null) {
+        entry._anchorProblem = null;
+      } else if (entry._anchorProblem != (anchor, problem)) {
+        entry._anchorProblem = (anchor, problem);
+        if (kDebugMode) debugPrint(_describe(entry, anchor, problem));
+      }
+      return resolved;
+    } on Object catch (error, stack) {
+      if (entry._anchorProblem != (anchor, _AnchorProblem.throws)) {
+        entry._anchorProblem = (anchor, _AnchorProblem.throws);
+        _report(
+          error,
+          stack,
+          'while testing the style layers for the anchor of the layer '
+          '"${entry.id}"',
+        );
+      }
+      return const LayerAnchor.top();
     }
-    if (kDebugMode && entry._warnedAnchor != layerId) {
-      debugPrint(
-        'maplibre: the anchor of the layer "${entry.id}" names the layer '
-        '"$layerId", which the style does not have, so it goes on top. '
-        'Anchors name layers of the style, not of MapLibreMap.layers.',
-      );
-    }
-    entry._warnedAnchor = layerId;
-    return const LayerAnchor.top();
   }
+
+  /// [anchor] with the style layer that it names or its test picks among the
+  /// layers that are a [candidate], and the problem to report, if any.
+  (LayerAnchor, _AnchorProblem?) _resolve(
+    LayerAnchor anchor,
+    StyleController style,
+    bool Function(StyleLayer layer) candidate,
+  ) {
+    switch (anchor) {
+      case LayerAnchorTop() || LayerAnchorBottom():
+        return (anchor, null);
+      case LayerAnchorBelow(:final layerId) || LayerAnchorAbove(:final layerId):
+        final styleLayer = style.layers[layerId];
+        if (styleLayer != null && candidate(styleLayer)) return (anchor, null);
+        return (const LayerAnchor.top(), _AnchorProblem.missing);
+      case LayerAnchorBelowWhere(:final test):
+        for (final layer in style.layers) {
+          if (candidate(layer) && test(layer)) return (.below(layer.id), null);
+        }
+        // A style without labels is normal.
+        final problem = anchor == const LayerAnchor.belowLabels()
+            ? null
+            : _AnchorProblem.noMatch;
+        return (const LayerAnchor.top(), problem);
+      case LayerAnchorAboveWhere(:final test):
+        String? last;
+        for (final layer in style.layers) {
+          if (candidate(layer) && test(layer)) last = layer.id;
+        }
+        if (last != null) return (.above(last), null);
+        return (const LayerAnchor.bottom(), _AnchorProblem.noMatch);
+    }
+  }
+
+  /// The debug warning about [problem] with the [anchor] of [entry].
+  String _describe(
+    AnnotationEntry entry,
+    LayerAnchor anchor,
+    _AnchorProblem problem,
+  ) => switch ((anchor, problem)) {
+    (LayerAnchorBelow(:final layerId) || LayerAnchorAbove(:final layerId), _) =>
+      'maplibre: the anchor of the layer "${entry.id}" names the layer '
+          '"$layerId", which the style does not have, so it goes on top. '
+          'Anchors name layers of the style, not of MapLibreMap.layers.',
+    (LayerAnchorAboveWhere(), _) =>
+      'maplibre: the test of the anchor of the layer "${entry.id}" accepts '
+          'no layer of the style, so it goes below every layer, where the '
+          "style's background usually hides it.",
+    _ =>
+      'maplibre: the test of the anchor of the layer "${entry.id}" accepts '
+          'no layer of the style, so it goes on top.',
+  };
 
   /// Adds [styleLayer] of [entry] to [style]. If the map rejects it, the
   /// error is reported and the next placement adds the layer again.
@@ -922,6 +982,18 @@ class AnnotationManager implements StyleOwner {
     'id': _FeatureDrag.layerId,
     'source': _FeatureDrag.sourceId,
   });
+}
+
+/// A problem with the anchor of a layer, see [AnnotationEntry._anchorProblem].
+enum _AnchorProblem {
+  /// The layer that the anchor names is not a layer of the style.
+  missing,
+
+  /// The test of the anchor accepts no layer of the style.
+  noMatch,
+
+  /// The test of the anchor threw.
+  throws,
 }
 
 void _report(Object error, StackTrace stack, String context) {

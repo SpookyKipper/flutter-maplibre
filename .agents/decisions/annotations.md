@@ -40,7 +40,21 @@
   manager also places the layers again in a microtask after the app adds,
   moves or removes a style layer (`StyleOwner.layoutChanged`), so a
   divider layer added after an await in `onStyleLoaded` needs no rebuild.
-  A `.below(x)` or `.above(x)` group must sit right next to `x`. Taps,
+  A `.below(x)` or `.above(x)` group must sit right next to `x`.
+  `.belowWhere(test)` and `.aboveWhere(test)` (#767, after
+  maplibre-compose's `Anchor.Below(predicate)`) resolve to `.below` the
+  lowest or `.above` the highest style layer the test accepts, not counting
+  the list's own layers, on every placement, so they follow style loads and
+  layout changes; `placeLayers` only sees resolved anchors. Without a match
+  they go on top or at the bottom (as maplibre-compose) with a debug
+  warning, except `.belowLabels()`, as a style without labels is normal; a
+  throwing test is reported and goes on top. Each anchor problem is
+  reported once per layer until it goes away. `.belowLabels()` is
+  `.belowWhere` of the first `SymbolStyleLayer` that sets `text-field`:
+  icon-only symbol layers such as Liberty's one-way arrows sit among the
+  roads, below bridges and buildings.
+  The tests compare by identity, as Dart has no other equality of
+  functions. Taps,
   hovers and drags pick the layer drawn on top by its index in
   `style.layers`, not in the list.
 - **The style layers of the annotations are protected in

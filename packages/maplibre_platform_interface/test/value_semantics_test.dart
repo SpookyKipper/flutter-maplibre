@@ -323,6 +323,31 @@ void main() {
         isNot(const LayerAnchor.above('a').hashCode),
       );
     });
+
+    test('anchors with a test are equal by their test', () {
+      _expectValue(
+        LayerAnchor.belowWhere(_isFill),
+        LayerAnchor.belowWhere(_isFill),
+        [
+          LayerAnchor.aboveWhere(_isFill),
+          LayerAnchor.belowWhere(_isLine),
+          LayerAnchor.belowLabels(),
+        ],
+      );
+      _expectValue(
+        LayerAnchor.aboveWhere(_isFill),
+        LayerAnchor.aboveWhere(_isFill),
+        [LayerAnchor.belowWhere(_isFill), LayerAnchor.aboveWhere(_isLine)],
+      );
+      _expectValue(LayerAnchor.belowLabels(), LayerAnchor.belowLabels(), [
+        LayerAnchor.belowWhere(_isFill),
+        LayerAnchor.top(),
+      ]);
+      expect(
+        const LayerAnchor.belowLabels().toString(),
+        'LayerAnchor.belowLabels()',
+      );
+    });
   });
 
   group('MarkerIcon', () {
@@ -752,3 +777,7 @@ void main() {
     });
   });
 }
+
+bool _isFill(StyleLayer layer) => layer is FillStyleLayer;
+
+bool _isLine(StyleLayer layer) => layer is LineStyleLayer;

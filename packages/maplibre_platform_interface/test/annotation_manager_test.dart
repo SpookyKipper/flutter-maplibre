@@ -656,6 +656,177 @@ void main() {
       });
     });
 
+    group('anchors with a test', () {
+      setUp(() {
+        sources.load({
+          'src': {'type': 'geojson', 'data': 'https://example.com/a.json'},
+        });
+        layers.load([
+          {'id': 'background', 'type': 'background'},
+          {'id': 'water', 'type': 'fill', 'source': 'src'},
+          {'id': 'roads', 'type': 'line', 'source': 'src'},
+          {
+            'id': 'road-names',
+            'type': 'symbol',
+            'source': 'src',
+            'layout': {'text-field': '{name}'},
+          },
+          {
+            'id': 'place-names',
+            'type': 'symbol',
+            'source': 'src',
+            'layout': {'text-field': '{name}'},
+          },
+        ]);
+      });
+
+      test('go below the lowest and above the highest match', () {
+        attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowLabels()),
+          _TestLayer(list: list, id: 'b', anchor: .aboveWhere(_isSymbol)),
+          _TestLayer(list: list, id: 'c', anchor: .belowWhere(_isLine)),
+        ]);
+        expect(ids(), [
+          'background',
+          'water',
+          'c',
+          'roads',
+          'a',
+          'road-names',
+          'place-names',
+          'b',
+        ]);
+      });
+
+      test('pick the layer again when the style changes', () async {
+        attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowLabels()),
+        ]);
+        expect(ids(), [
+          'background',
+          'water',
+          'roads',
+          'a',
+          'road-names',
+          'place-names',
+        ]);
+        await layers.add(
+          SymbolStyleLayer(
+            id: 'water-names',
+            sourceId: 'src',
+            textField: const .literal('Lake'),
+          ),
+          belowLayerId: 'roads',
+        );
+        await pumpEventQueue();
+        expect(ids(), [
+          'background',
+          'water',
+          'a',
+          'water-names',
+          'roads',
+          'road-names',
+          'place-names',
+        ]);
+      });
+
+      test('go on top or at the bottom without a match', () {
+        final printed = <String?>[];
+        final print = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message);
+        addTearDown(() => debugPrint = print);
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowWhere(_isRaster)),
+          _TestLayer(list: list, id: 'b', anchor: .aboveWhere(_isRaster)),
+        ]);
+        expect(ids(), [
+          'b',
+          'background',
+          'water',
+          'roads',
+          'road-names',
+          'place-names',
+          'a',
+        ]);
+        // Each warns once.
+        expect(printed, hasLength(2));
+        expect(printed.last, contains('background'));
+        manager.update(const [
+          _TestLayer(list: [other], id: 'a', anchor: .belowWhere(_isRaster)),
+          _TestLayer(list: list, id: 'b', anchor: .aboveWhere(_isRaster)),
+        ]);
+        expect(printed, hasLength(2));
+      });
+
+      test('below the labels skips symbol layers without text', () async {
+        await layers.add(
+          SymbolStyleLayer(id: 'one-way-arrows', sourceId: 'src'),
+          belowLayerId: 'roads',
+        );
+        attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowLabels()),
+        ]);
+        expect(ids(), [
+          'background',
+          'water',
+          'one-way-arrows',
+          'roads',
+          'a',
+          'road-names',
+          'place-names',
+        ]);
+      });
+
+      test('below the labels goes on top without labels, quietly', () async {
+        final printed = <String?>[];
+        final print = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message);
+        addTearDown(() => debugPrint = print);
+        await layers.remove('road-names');
+        await layers.remove('place-names');
+        attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowLabels()),
+        ]);
+        expect(ids(), ['background', 'water', 'roads', 'a']);
+        expect(printed, isEmpty);
+      });
+
+      test('skip the layers of the list', () {
+        attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .aboveWhere(_isCircle)),
+        ]);
+        // The circle layer of the list itself is no match.
+        expect(ids().first, 'a');
+      });
+
+      test('report a test that throws, and go on top', () {
+        final errors = <FlutterErrorDetails>[];
+        final onError = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        addTearDown(() => FlutterError.onError = onError);
+        final manager = attached(const [
+          _TestLayer(list: list, id: 'a', anchor: .belowWhere(_throws)),
+          _TestLayer(list: list, id: 'b', anchor: .bottom()),
+        ]);
+        expect(errors.single.exception, isA<StateError>());
+        // It is reported once.
+        manager.update(const [
+          _TestLayer(list: [other], id: 'a', anchor: .belowWhere(_throws)),
+          _TestLayer(list: list, id: 'b', anchor: .bottom()),
+        ]);
+        expect(errors, hasLength(1));
+        expect(ids(), [
+          'b',
+          'background',
+          'water',
+          'roads',
+          'road-names',
+          'place-names',
+          'a',
+        ]);
+      });
+    });
+
     group('style layers of the annotations', () {
       late AnnotationManager manager;
 
@@ -1176,3 +1347,13 @@ Future<Uint8List> _png(int width, int height) async {
   image.dispose();
   return data!.buffer.asUint8List();
 }
+
+bool _isSymbol(StyleLayer layer) => layer is SymbolStyleLayer;
+
+bool _isLine(StyleLayer layer) => layer is LineStyleLayer;
+
+bool _isRaster(StyleLayer layer) => layer is RasterStyleLayer;
+
+bool _isCircle(StyleLayer layer) => layer is CircleStyleLayer;
+
+bool _throws(StyleLayer layer) => throw StateError('test');
