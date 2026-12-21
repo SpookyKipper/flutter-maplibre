@@ -37,7 +37,7 @@ have access to the following helpful functions.
 - `CameraPosition.maybeOf()`
 - `CameraPosition.of()`
 
-See [Plugins](plugins.md) for what else a widget in `children` can do.
+See [Map children](children.md) for what else a widget in `children` can do.
 
 ## Placing Widgets
 

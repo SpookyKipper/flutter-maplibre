@@ -1,4 +1,4 @@
-# Map API: options, events, plugins, camera and queries
+# Map API: options, events, map children, camera and queries
 
 - **Network settings are static, on `MapLibreNetwork`, not in
   `MapOptions`.** The request transform and `offline` belong to a runtime,
@@ -24,20 +24,23 @@
   events (`zoomstart`, `rotate` … in gl-js), raw
   pointer events, box zoom, `styledata` and `dataabort` are left out on
   purpose, and offline events stay on `OfflineManager`.
-- **Plugins are widgets in `MapLibreMap.children`; `MapPlugin` gives them
-  the declarative parameters of `MapLibreMap`.** Layers, `on…` callbacks,
-  `movements` and `gestures` of every `MapPlugin` are combined into one
+- **Map features are widgets in `MapLibreMap.children`; `MapChild` gives
+  them the declarative parameters of `MapLibreMap`.** It is named `MapChild`
+  and not plugin because "plugin" means an engine plugin of the registry
+  (see `style-api.md`), which changes the engine before a map exists, while
+  a `MapChild` adds to one mounted map. Layers, `on…` callbacks,
+  `movements` and `gestures` of every `MapChild` are combined into one
   `MapLibreMap` (`MapLibreMapState.effectiveWidget`), which platforms read instead of
-  `widget` and follow in `didUpdateCallbacks`. Plugin layers go after
-  `MapLibreMap.layers` in tree order; input events go to the plugins in
-  hit-test order at the pointer (a drag to the plugins at its start), then
-  to the app; other events go to every plugin in tree order, then the app.
-  No plugin can keep an event from others (no stop-propagation, as in
+  `widget` and follow in `didUpdateCallbacks`. Their layers go after
+  `MapLibreMap.layers` in tree order; input events go to the map children
+  in hit-test order at the pointer (a drag to those at its start), then to
+  the app; other events go to every map child in tree order, then the app.
+  No map child can keep an event from others (no stop-propagation, as in
   gl-js); `preventDefault` stays on double click and drag start. Movements
-  and gestures are ANDed. Plugins register after a frame (post-frame), so
-  their changes show one frame late. A controller-based `on<T>()` and plugin
-  objects were rejected as imperative; slots by kind (`controls:`,
-  `plugins:`) because one plugin can have layers, events and UI.
+  and gestures are ANDed. Map children register after a frame (post-frame),
+  so their changes show one frame late. A controller-based `on<T>()` and
+  feature objects were rejected as imperative; slots by kind (`controls:`,
+  `plugins:`) because one feature can have layers, events and UI.
 - **Popups are markers of a `WidgetLayer` with `allowInteraction`, opened
   by a layer's `onClick` and closed by `MapLibreMap.onClick`; there is no
   popup widget.** The map's `onClick` fires before the feature query of a

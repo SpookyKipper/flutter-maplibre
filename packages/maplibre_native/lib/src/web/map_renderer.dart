@@ -12,6 +12,7 @@ import 'package:maplibre_native/src/frame_pacer.dart';
 import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native/src/mln.dart' as mln;
 import 'package:maplibre_native/src/network.dart';
+import 'package:maplibre_native/src/registry.dart';
 import 'package:maplibre_native/src/render_recovery.dart';
 import 'package:maplibre_native/src/web/loader.dart';
 import 'package:maplibre_native/src/web/mln/runtime.dart';
@@ -20,17 +21,19 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
 import 'package:web/web.dart' as web;
 
 /// Loads the runtime of [loadNativeFfi] and creates a runtime that requests
-/// its resources with the settings of `MapLibreNetwork` and logs to
-/// `MapLibreLog`, for the map of a [MapRenderer] and for the ones of
-/// `MapSnapshotter`, as `createRuntime` of `database.dart` does on the
-/// other platforms.
+/// its resources with the settings of `MapLibreNetwork`, knows the source
+/// types of `MapLibreRegistry` and logs to `MapLibreLog`, for the map of a
+/// [MapRenderer] and for the ones of `MapSnapshotter`, as `createRuntime` of
+/// `database.dart` does on the other platforms.
 Future<RuntimeHandle> createWebRuntime() async {
   await loadNativeFfi();
   listenToLog();
-  final runtime = createRuntime();
+  // `mln` is this binding on web; the casts only satisfy the analyzer,
+  // which resolves `mln` to the `dart:ffi` binding.
+  final runtime = createRuntime(
+    options: RuntimeOptions(registry: sharedRegistry() as RegistryHandle?),
+  );
   try {
-    // `mln` is this binding on web; the cast only satisfies the analyzer,
-    // which resolves `mln` to the `dart:ffi` binding.
     await useNetworkSettings(runtime as mln.RuntimeHandle);
   } on Object {
     await runtime.release();

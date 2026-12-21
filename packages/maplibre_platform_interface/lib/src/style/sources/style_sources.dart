@@ -138,7 +138,7 @@ final class StyleSources extends Iterable<Source> implements Listenable {
     if (!_sources.containsKey(id)) return;
     final users = [
       for (final layer in _layers?.call() ?? const <StyleLayer>[])
-        if (_sourceIdOf(layer) == id) layer.id,
+        if (styleLayerSource(layer).$1 == id) layer.id,
     ];
     if (users.isNotEmpty) {
       throw StateError(
@@ -275,6 +275,25 @@ final class StyleSources extends Iterable<Source> implements Listenable {
       ..remove('tiles');
     _replaceTileSource(id, specification);
     await _backend.setTileJsonUrl(id, url, specification);
+  }
+
+  /// Makes the [PluginSource] [id] load [tiles] again, every tile by
+  /// default: its [TileProvider] gets new requests for the selected tiles
+  /// that the map shows. [SourceTileSelection.all] also drops the tiles that
+  /// the map keeps for later.
+  ///
+  /// Call it when the data behind a source changed, such as a setting that
+  /// the provider reads.
+  ///
+  /// Fails with an [ArgumentError] if the style has no such source or it is
+  /// not a [PluginSource].
+  Future<void> invalidateTiles(
+    String id, {
+    SourceTileSelection tiles = const SourceTileSelection.all(),
+  }) async {
+    if (_detachedOrWarn()) return;
+    _sourceOfType<PluginSource>(id);
+    await _backend.invalidateSourceTiles(id, tiles);
   }
 
   /// Merges [state] into the feature state of [feature]: its keys replace the
@@ -491,12 +510,6 @@ final class StyleSources extends Iterable<Source> implements Listenable {
       source == null ? 'The style has no such source' : 'Not a $T',
     );
   }
-
-  static String? _sourceIdOf(StyleLayer layer) => switch (layer) {
-    StyleLayerWithSource(:final sourceId) => sourceId,
-    UnknownStyleLayer(:final sourceId) => sourceId,
-    _ => null,
-  };
 
   static bool _isTileSource(Source source) =>
       source is RasterSource ||

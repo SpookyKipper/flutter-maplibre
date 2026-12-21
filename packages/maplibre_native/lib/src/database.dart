@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:maplibre_native/src/android/android_plugin.dart';
 import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native/src/network.dart';
+import 'package:maplibre_native/src/registry.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
     show MapLibreNetwork;
@@ -34,14 +35,14 @@ Future<String> _createDatabasePath() async {
 ///
 /// The runtime requests its resources with the settings of
 /// [MapLibreNetwork], also after they change, and its log reaches
-/// `MapLibreLog.onMessage`.
+/// `MapLibreLog.onMessage`. It has the source types of `MapLibreRegistry`.
 Future<RuntimeHandle> createRuntime() async {
   final path = await databasePath();
   // Android needs the C library initialized before its first use.
   if (Platform.isAndroid) AndroidPlugin.initialize();
   listenToLog();
   final runtime = RuntimeHandle.create(
-    options: RuntimeOptions(cachePath: path),
+    options: RuntimeOptions(cachePath: path, registry: sharedRegistry()),
   );
   try {
     await useNetworkSettings(runtime);

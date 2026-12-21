@@ -17,6 +17,7 @@ layer for the areas and outlines of the same polygons.
 | [`RasterSource`](tiles.md#raster-tiles)                    | Image tiles, such as satellite imagery                | Raster layer                      |
 | [`RasterDemSource`](tiles.md#raster-dem-tiles)             | Elevation tiles                                       | Hillshade and color relief layers |
 | [`ImageSource`](media.md#image)                            | One image at four coordinates                         | Raster layer                      |
+| [`PluginSource`](source-types.md)                          | Tiles that Dart serves, one call per tile             | Depends on its source type        |
 
 Every source has a named constructor for its input, such as
 `GeoJsonSource.url` and `GeoJsonSource.data`. Add sources once the style has
@@ -46,8 +47,9 @@ await style.sources.updateGeoJsonUrl('points', 'https://example.com/data.geojson
 await style.sources.updateImageCoordinates('radar', coordinates);
 await style.sources.updateTiles('roads', ['https://example.com/{z}/{x}/{y}.pbf']);
 await style.sources.updateTileJsonUrl('roads', 'https://example.com/tiles.json');
+await style.sources.invalidateTiles('grid');
 await style.sources.remove('points');
 ```
 
-See [GeoJSON](geojson.md#update-the-data) and [Tiles](tiles.md) for what the
-updates do.
+See [GeoJSON](geojson.md#update-the-data), [Tiles](tiles.md) and
+[Source Types](source-types.md#load-tiles-again) for what the updates do.

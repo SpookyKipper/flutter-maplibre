@@ -125,7 +125,11 @@ for name, (head, base, body) in blocks.items():
 
 callbacks = {'CameraTransitionEndCallback', 'WakeCallback',
              'RuntimeEventCallback', 'LogCallback',
-             'ResourceTransformCallback'}
+             'ResourceTransformCallback', 'PluginSourceFetchTileCallback',
+             'PluginSourceCancelTileCallback'}
+
+# Handles that values hold, such as the registry of `RuntimeOptions`.
+value_handles = {'RegistryHandle'}
 
 
 def enc(t, e, cls, field):
@@ -156,6 +160,8 @@ def enc(t, e, cls, field):
         return 'encode%s(%s)' % (t, e)
     if t in callbacks:
         return '_encode%s(%s)' % (t, e)
+    if t in value_handles:
+        return '%s.js' % e
     return None
 
 
@@ -240,7 +246,8 @@ print('records %d unions %d enums %d' % (len(records), len(unions), len(enums)))
 # --- Handles ----------------------------------------------------------------
 ops = (ffi_dir / 'lib/src/runtime/generated_operations.dart').read_text()
 handles = ['RuntimeHandle', 'MapHandle',
-           'GestureRecognizerHandle', 'StyleExpressionHandle']
+           'GestureRecognizerHandle', 'StyleExpressionHandle',
+           'RegistryBuilderHandle', 'RegistryHandle', 'TileRequestHandle']
 handle_types = set(handles) | {'AcquiredFrameHandle', 'GpuDeviceHandle'}
 manual = {'toString', 'create', 'acquireFrame'}
 
@@ -324,6 +331,14 @@ for cls in handles + ['MapHandleDiscarding']:
                        "      if (options != null) encodeStyleExpressionOptions(options),\n"
                        "    ])! as JSObject,\n"
                        "  );\n")
+        if cls == 'RegistryBuilderHandle':
+            gen.append("  /// Creates a registry builder, as `RegistryBuilderHandle.create` does.\n"
+                       "  static RegistryBuilderHandle create(bool includeBuiltins) =>\n"
+                       "      RegistryBuilderHandle._(\n"
+                       "        _call(mlnModule['RegistryBuilderHandle']! as JSObject, 'create', [\n"
+                       "          includeBuiltins.toJS,\n"
+                       "        ])! as JSObject,\n"
+                       "      );\n")
         if cls + 'Discarding' == 'MapHandleDiscarding':
             gen.append("  %sDiscarding get discarding =>\n      %sDiscarding._(js['discarding']! as JSObject);\n" % (cls, cls))
     for ret, name, params in dart_methods(cls):

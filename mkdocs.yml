@@ -21,6 +21,7 @@ nav:
           - Styles: docs/styles.md
           - Events: docs/events.md
           - User Interface: docs/ui.md
+          - Map Children: docs/children.md
           - Plugins: docs/plugins.md
           - User Location: docs/user-location.md
           - Offline & Cache: docs/offline.md
@@ -36,6 +37,7 @@ nav:
           - GeoJSON: docs/sources/geojson.md
           - Tiles: docs/sources/tiles.md
           - Images: docs/sources/media.md
+          - Source Types: docs/sources/source-types.md
       - Style Layers:
           - Layer Types: docs/style-layers/index.md
           - Paint & Layout: docs/style-layers/paint-and-layout.md

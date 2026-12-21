@@ -206,10 +206,10 @@ void main() {
       ).called(1);
     });
 
-    MapPlugin plugin(WidgetTester tester) => tester.widget(
+    MapChild mapChild(WidgetTester tester) => tester.widget(
       find.descendant(
         of: find.byType(UserLocationLayer),
-        matching: find.byType(MapPlugin),
+        matching: find.byType(MapChild),
       ),
     );
 
@@ -217,7 +217,7 @@ void main() {
       tester,
     ) async {
       await pump(tester, tracking: UserLocationTracking.position);
-      final onCameraMoveStart = plugin(tester).onCameraMoveStart!;
+      final onCameraMoveStart = mapChild(tester).onCameraMoveStart!;
       onCameraMoveStart(
         const MapEventCameraMoveStart(reason: CameraChangeReason.programmatic),
       );
@@ -237,22 +237,24 @@ void main() {
       );
     });
 
-    testWidgets('hands the plugin the layers of the location', (tester) async {
+    testWidgets('hands the map child the layers of the location', (
+      tester,
+    ) async {
       await pump(tester);
-      expect(plugin(tester).layers, isEmpty);
+      expect(mapChild(tester).layers, isEmpty);
       await add(
         tester,
         const UserLocation(position: Geographic(lon: 1, lat: 2), accuracy: 10),
       );
-      final layers = plugin(tester).layers;
+      final layers = mapChild(tester).layers;
       // The accuracy circle and the dot.
       expect(layers, hasLength(2));
       // A rebuild keeps the layers while the location stays.
       await tester.pump();
-      expect(plugin(tester).layers, same(layers));
+      expect(mapChild(tester).layers, same(layers));
 
       await pump(tester, style: const UserLocationStyle(showAccuracy: false));
-      expect(plugin(tester).layers, hasLength(1));
+      expect(mapChild(tester).layers, hasLength(1));
     });
 
     testWidgets('keeps the layers when the parent passes a new onClick', (
@@ -264,10 +266,10 @@ void main() {
       // ignore: unnecessary_lambdas
       await pump(tester, onClick: (location) => clicks.add(location));
       await add(tester, location);
-      final layers = plugin(tester).layers;
+      final layers = mapChild(tester).layers;
       // ignore: unnecessary_lambdas
       await pump(tester, onClick: (location) => clicks.add(location));
-      expect(plugin(tester).layers, same(layers));
+      expect(mapChild(tester).layers, same(layers));
 
       layers.single.onClick!(
         const LayerFeatureEvent(
@@ -281,7 +283,7 @@ void main() {
       expect(clicks, [location]);
 
       await pump(tester);
-      expect(plugin(tester).layers.single.onClick, isNull);
+      expect(mapChild(tester).layers.single.onClick, isNull);
     });
 
     testWidgets('places the layers at the anchor', (tester) async {
@@ -291,7 +293,7 @@ void main() {
         const UserLocation(position: Geographic(lon: 1, lat: 2), accuracy: 10),
       );
       expect(
-        plugin(tester).layers.map((layer) => layer.anchor),
+        mapChild(tester).layers.map((layer) => layer.anchor),
         everyElement(const LayerAnchor.below('labels')),
       );
     });

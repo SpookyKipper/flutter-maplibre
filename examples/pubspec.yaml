@@ -17,6 +17,7 @@ dependencies:
   go_router: ^18.0.0
   http: ^1.2.2
   maplibre: ^0.4.1
+  maplibre_debug: ^0.1.0
   maplibre_geolocator: ^0.1.0
   material_ui: ^1.10.0
 

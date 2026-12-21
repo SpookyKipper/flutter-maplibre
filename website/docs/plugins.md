@@ -1,159 +1,133 @@
 ---
-description: 'Build map features as widgets that add layers, callbacks and UI to the map, in your app or in a package.'
-icon: lucide/puzzle
+icon: lucide/plug
+description: 'Add layer types, expressions and projections to the map engine with plugins written in Rust.'
 ---
 
 # Plugins
 
-A plugin is a widget in the `children` of `MapLibreMap`. Plugins can come
-from your app or from a package, and every widget in `children` can do what
-a plugin does.
+A plugin is compiled code that the map engine loads before the first map
+starts. It adds layer types, expression functions or projections to every
+map, and the engine calls it directly on its own threads, without a call
+into Dart per frame or tile. Plugins are written in Rust with the plugin SDK
+of [mln-rs](https://github.com/maplibre/mln-rs), the engine of the maps.
+
+Plugins don't work on web.
+
+## Use a plugin
+
+A plugin comes in a package. Add it with `MapLibreRegistry.addPlugin`
+before the first map starts, for example in `main`. Adding one later throws
+a `StateError`.
 
 ```dart
-MapLibreMap(
-  layers: [/* the app's own layers */],
-  children: [
-    const SourceAttribution(),
-    if (measuring) const MeasureLine(),
-  ],
-)
-```
-
-Adding a plugin to `children` turns it on and removing it turns it off,
-along with everything it added to the map.
-
-## What a plugin can do
-
-### Read the map
-
-Every widget below the map can call these:
-
-| Call                                     | Returns                                          | The widget rebuilds when                               |
-| ---------------------------------------- | ------------------------------------------------ | ------------------------------------------------------ |
-| `MapController.of(context)` / `maybeOf`  | The controller: camera moves, queries, the style | The controller, options or style change, or the map pauses or resumes rendering |
-| `CameraPosition.of(context)` / `maybeOf` | The current camera                               | The camera moves                                       |
-| `MapOptions.of(context)` / `maybeOf`     | The `MapLibreMap.options`                        | The options change                                     |
-| `StyleController.of(context)` / `maybeOf` | The loaded style: layers, sources, attributions | A style loads, layers or sources come, go or move, or the attributions change |
-
-Only `CameraPosition.of` rebuilds the widget while the camera moves. Use it
-when a widget shows something that depends on the camera, such as a
-position on the screen. Use `MapController.of` alone for a widget that only
-calls the controller, such as a button.
-
-`StyleController.of` suits a widget that lists what the style has, such as
-a layer switcher or a legend. It doesn't rebuild when the properties of a
-layer or the data of a source change, as apps change those every frame. Code
-outside of `build` can listen to the `StyleController`, its `layers` or its
-`sources` instead.
-
-### Draw over the map
-
-A plugin builds Flutter widgets that show above the map, like any other
-widget in `children`. `MapController.toScreenLocations` turns coordinates
-into positions on the screen.
-
-### Add layers, listen to events and limit movements
-
-The `MapPlugin` widget takes the same layers and callbacks as `MapLibreMap`:
-
-```dart
-class MeasureLine extends StatefulWidget {
-  const MeasureLine({super.key});
-
-  @override
-  State<MeasureLine> createState() => _MeasureLineState();
-}
-
-class _MeasureLineState extends State<MeasureLine> {
-  final _points = <Geographic>[];
-
-  @override
-  Widget build(BuildContext context) => MapPlugin(
-    // Adds a point at every tap.
-    onClick: (event) => setState(() => _points.add(event.point)),
-    // Shown above the layers of MapLibreMap.
-    layers: [
-      if (_points.length > 1)
-        PolylineLayer(polylines: [Feature(geometry: LineString.from(_points))]),
-      CircleLayer(
-        points: [for (final point in _points) Feature(geometry: Point(point))],
-      ),
-    ],
-    // The user can't rotate the map while the plugin is shown.
-    movements: const MapMovements(rotate: false),
-    // A Flutter widget over the map, laid out like a widget in children.
-    child: const Align(alignment: Alignment.topCenter, child: Text('Tap to measure')),
-  );
+void main() {
+  MapLibreRegistry.addPlugin(const DebugOverlaysPlugin());
+  runApp(const MyApp());
 }
 ```
 
-The map combines every `MapPlugin` with its own parameters:
-
-- **Layers** show above `MapLibreMap.layers`, the layers of later plugins
-  above those of earlier ones. They stay on the map when the style changes,
-  and their `onClick`, `onEnter`, `onLeave` and `draggable` work as on
-  [annotation layers](annotations/index.md).
-- **Taps, clicks, drags and mouse moves** go to the plugins under the
-  pointer first, the topmost first, and then to the callbacks of
-  `MapLibreMap`. Every callback gets the event, so a plugin can't keep it
-  from your app. A plugin can call `preventDefault` on a double click or
-  the start of a drag to stop the map from zooming or panning, and the
-  callbacks after it see that in `defaultPrevented`.
-- **Other events**, such as camera moves, style loads and errors, go to every
-  plugin and then to `MapLibreMap`.
-- **Movements and gestures** of a plugin can only turn things off: the
-  user's gestures move the map only the ways that `MapOptions` and every
-  plugin allow. Camera calls, such as `animateCamera`, are not limited.
-
-A `MapPlugin` fills the map and never takes a pointer itself, so the map
-still gets the pointers its `child` lets through. Wrap it in a `Positioned`
-to receive the taps of only a part of the map.
-
-### Share a corner with other widgets
-
-Wrap a plugin's button in a `MapAlignItem`. Alone, it places the button at
-its own alignment. Inside a `MapAlign`, the group places it next to the
-built-in widgets without overlapping. See
-[User Interface](ui.md#placing-widgets).
-
-## Split your map into plugins
-
-Plugins aren't only for packages. As a map screen grows, its
-`MapLibreMap` collects the layers, callbacks and state of every feature on
-it. Move each feature into a plugin of its own instead, and the screen only
-lists them:
+Then use what it adds, such as its style layers:
 
 ```dart
-MapLibreMap(
-  options: MapOptions(style: .url(styleUrl)),
-  children: [
-    const MapControlButtons(),
-    StopsPlugin(stops: stops, onSelect: (stop) => setState(() => selected = stop)),
-    if (selected != null) SelectedStopPlugin(stop: selected!),
-    if (measuring) const MeasureLine(),
-  ],
-)
+if (const DebugOverlaysPlugin().isAvailable) {
+  style.layers.add(CollisionBoxesStyleLayer(id: 'collision-boxes'));
+}
 ```
 
-Each plugin keeps what belongs to its feature together:
+`isAvailable` is false where the app doesn't contain the plugin, such as on
+web or when its package couldn't build it. The plugin loads when the first
+map starts. One that fails to load, for example one built for another
+version of the engine, is logged to [`MapLibreLog`](debugging.md), the maps
+run without it, and `isAvailable` turns false. Without the plugin, the map
+can't show its layers, so check `isAvailable` first.
 
-- **Its state, layers and callbacks** live in one widget, not spread over
-  the screen. A tap handler of one feature can't break another.
-- **Turning a feature on and off** is an `if` in `children`. Removing the
-  plugin removes its layers and callbacks and lifts its movement limits.
-- **Features stay independent.** Each plugin reads the map through
-  `MapController.of` and `CameraPosition.of`, so it works on every map it is
-  put on, and can move to a package of its own later.
+| Package                                       | What it adds                                                                    |
+|-----------------------------------------------|---------------------------------------------------------------------------------|
+| [maplibre_debug](debugging.md#debug-overlays) | Collision boxes and tile boundaries layers, and the `tileDebugColor` expression |
 
-Keep a layer or callback on `MapLibreMap` when it belongs to the screen as a
-whole, such as the base data the screen is about.
+## Build a plugin package
 
-## Packages that extend maplibre
+A plugin package holds a Rust crate and builds it in the app's build with a
+[Dart build hook](https://dart.dev/tools/hooks). The app's developer needs
+[rustup](https://rustup.rs); the hook can skip the build without it, as
+`maplibre_debug` does, so that the app still builds without the
+plugin. Flutter shows what a hook writes only when the hook fails, so a
+skipped build is silent: say in the package's README that `isAvailable`
+tells, and that installing rustup later needs a `flutter clean`. The first
+build with rustup downloads the pinned Rust version, its targets and the
+mln-rs sources.
 
-| Package                                                               | What it does                                                                                                                                   |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [maplibre_geolocator](https://pub.dev/packages/maplibre_geolocator)   | Turns the positions of [geolocator](https://pub.dev/packages/geolocator) into the location stream of the [UserLocationLayer](user-location.md) plugin. |
-| [flutter_map_maplibre](https://pub.dev/packages/flutter_map_maplibre) | Shows [flutter_map](https://pub.dev/packages/flutter_map) layers on a maplibre map, or a maplibre map as a vector layer in flutter_map. |
+1. Create the crate in `rust/`. It depends on `mln-rs-plugin` and
+   `mln-rs-plugin-c` at the mln-rs revision of the `maplibre_native_ffi`
+   version that `maplibre` uses, the `rev` in the
+   [`Cargo.toml` of maplibre_debug](https://github.com/maplibre/flutter-maplibre/blob/main/packages/maplibre_debug/rust/Cargo.toml),
+   and exports an entry function:
 
-Built a plugin or another package for maplibre? Open a pull request to add
-it here.
+    ```toml
+    [lib]
+    crate-type = ["cdylib"]
+
+    [dependencies]
+    mln_plugin = { package = "mln-rs-plugin", git = "https://github.com/maplibre/mln-rs", rev = "<mln-rs revision>" }
+    mln_plugin_c = { package = "mln-rs-plugin-c", git = "https://github.com/maplibre/mln-rs", rev = "<mln-rs revision>" }
+    ```
+
+    ```rust
+    fn register(registrar: &mut mln_plugin_c::PluginRegistrar<'_>) -> mln_plugin::Result<()> {
+        registrar.add_layer_plugin(MyLayerPlugin::new())
+    }
+
+    mln_plugin_c::export_plugin!(my_plugin_entry, register);
+    ```
+
+2. Pin the Rust version and list the targets in `rust/rust-toolchain.toml`,
+   and build the crate in `hook/build.dart` with
+   [native_toolchain_rust](https://pub.dev/packages/native_toolchain_rust):
+
+    ```dart
+    void main(List<String> args) async {
+      await build(args, (input, output) async {
+        await const RustBuilder(assetName: 'src/plugin_entry.dart')
+            .run(input: input, output: output);
+      });
+    }
+    ```
+
+3. Declare the entry function in that library, and subclass
+   `MapLibrePlugin` with its address. Import the library only where
+   `dart:io` exists (a conditional import), and return null on web:
+
+    ```dart
+    @Native<Void Function()>(symbol: 'my_plugin_entry')
+    external void _entry();
+
+    int? pluginEntryPoint() {
+      try {
+        return Native.addressOf<NativeFunction<Void Function()>>(_entry).address;
+      } on Object {
+        return null; // The app was built without the library.
+      }
+    }
+
+    final class MyPlugin extends MapLibrePlugin {
+      const MyPlugin();
+
+      @override
+      String get name => 'my plugin';
+
+      @override
+      int? get entryPoint => pluginEntryPoint();
+
+      @override
+      Map<String, PluginLayerFactory> get layerTypes => const {
+        'my-layer': MyStyleLayer.fromJson,
+      };
+    }
+    ```
+
+4. Give each layer type a class that extends `PluginStyleLayer`, with typed
+   properties that call `property` and `setProperty`.
+
+The [source of maplibre_debug](https://github.com/maplibre/flutter-maplibre/tree/main/packages/maplibre_debug)
+shows all four steps. A plugin's source types can't be served from Rust yet;
+serve them from Dart with a [source type](sources/source-types.md).

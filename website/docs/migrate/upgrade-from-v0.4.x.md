@@ -28,7 +28,7 @@ macOS.
 
 | 0.4                                  | 0.5                                                   |
 |--------------------------------------|-------------------------------------------------------|
-| `MapOptions.debugOverlays`, `MapDebugOverlays` | Removed.                                    |
+| `MapOptions.debugOverlays`, `MapDebugOverlays` | Removed. The `maplibre_debug` package draws collision boxes and tile boundaries as style layers. |
 | `VideoSource`                        | Removed.                                              |
 | `onContextLost`, `onContextRestored`, `onProjectionChanged` | Removed.                       |
 | `window.flutterMapLibre` gl-js and PMTiles options | Replaced by `nativeFfiBaseUrl` and `nativeFfiRuntimeBaseUrl`, see [Platform setup](../getting-started/platforms.md#web). |
@@ -39,6 +39,7 @@ macOS.
 | `MapLogCategory.shader`, `.jni`, `.android` | Removed. Such messages arrive as `general`. |
 | `MapLibreNetwork.requestHeaders`, `RequestHeaders`, `urlTransform`, `UrlTransform` | Replaced by `MapLibreNetwork.requestTransform` and `RequestChange`, see below. |
 | `MapEventTile.wrap`                  | Removed.                                              |
+| `MapPlugin`                          | Renamed to `MapChild`, with the same parameters.      |
 | `MapGestures(scrollWheel: false)` and the other `bool` switches | `MapGestures(scrollWheel: null)`: each gesture takes an options class (`DragGesture`, `PinchGesture`, …), and `null` turns it off. `MapGestures.none(drag: DragGesture())` turns one on. |
 | `MapGestures(rotateThreshold: 15)`, `copyWith` | `MapGestures(pinch: PinchGesture(rotateThreshold: 13))`; `copyWith` is gone. |
 | `MapGestures(fling: false)`          | `MapOptions(momentum: CameraMomentum.none())`, see [Gestures](../map.md#gestures). `MapOptions.momentum` sets the glide of each axis. |

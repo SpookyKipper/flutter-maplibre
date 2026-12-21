@@ -50,9 +50,21 @@
   the `padding` of `CameraPosition` and `CameraUpdate.position`. Camera fits
   take a `margin` instead of `padding`, and an optional `focus`.
 - `MapEventTile.wrap` was removed.
+- `MapPlugin` is renamed to `MapChild`, so that "plugin" means an engine
+  plugin of `MapLibreRegistry`.
 
 ### Features
 
+- `MapLibreRegistry.addSourceType` adds source types whose tiles Dart
+  serves per tile as GeoJSON, MVT, MLT or images, shown through a
+  `PluginSource`, and `style.sources.invalidateTiles` makes such a source
+  load its tiles again
+  ([#655](https://github.com/maplibre/flutter-maplibre/issues/655)).
+- `MapLibreRegistry.addPlugin` loads engine plugins written in Rust, which
+  add layer types, expressions and projections without a Dart call per
+  frame or tile. The new `maplibre_debug` package draws collision
+  boxes and tile boundaries with one
+  ([#733](https://github.com/maplibre/flutter-maplibre/issues/733)).
 - `MapOptions.fallbackFonts` (`FontFace`, also from app assets) draws
   complex scripts such as Devanagari or Myanmar with font files, and
   `MapOptions.systemFonts` turns the device's fonts off

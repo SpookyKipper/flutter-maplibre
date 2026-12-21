@@ -138,7 +138,7 @@ void runTests() {
         tester,
         options: offlineOptions(zoom: 0),
         children: [
-          MapPlugin(
+          MapChild(
             onTile: tiles.add,
             onGlyphs: glyphs.add,
             onSprite: sprites.add,
@@ -146,7 +146,7 @@ void runTests() {
           ),
         ],
       );
-      // The map registers the plugin after the frame that mounts it, so the
+      // The map registers the map child after the frame that mounts it, so the
       // style with the resources loads after that.
       await tester.pump();
       views.clear();
@@ -211,7 +211,7 @@ void runTests() {
       expect(sprite.message, isNotEmpty);
     }, skip: kIsWeb);
 
-    testWidgets('report events to a plugin added after creation', (
+    testWidgets('report events to a map child added after creation', (
       tester,
     ) async {
       final shown = ValueNotifier(false);
@@ -224,13 +224,13 @@ void runTests() {
           ValueListenableBuilder(
             valueListenable: shown,
             builder: (context, shown, _) => shown
-                ? MapPlugin(onRenderFrame: frames.add, onCameraMove: moves.add)
+                ? MapChild(onRenderFrame: frames.add, onCameraMove: moves.add)
                 : const SizedBox.shrink(),
           ),
         ],
       );
       shown.value = true;
-      // The map registers the plugin after the frame that mounts it.
+      // The map registers the map child after the frame that mounts it.
       await tester.pump();
       await tester.pump();
       // A browser only renders a frame when the map changes.
@@ -239,7 +239,7 @@ void runTests() {
       );
       await map.pumpUntil(
         () => moves.isNotEmpty && frames.isNotEmpty,
-        reason: () => 'waiting for a camera move and a frame in the plugin',
+        reason: () => 'waiting for a camera move and a frame in the map child',
       );
 
       shown.value = false;

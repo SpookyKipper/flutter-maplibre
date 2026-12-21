@@ -76,6 +76,27 @@
   drops the label placement, so labels fade in again. A sleeping Android map
   therefore keeps its Surface instead of releasing it, and a Surface that
   Flutter replaces (a resize, a memory trim) still costs the placement.
+- The plugin module ABI of `RegistryBuilderHandle.loadPlugin`
+  (`maplibre_plugin_abi.h`) registers layers, expressions, projections,
+  style members, routers and feature transforms, but no source types, so
+  source types are only served from Dart, through the UI isolate. A native
+  or wasm plugin module with its own source types (#733) needs a source
+  registration in that ABI.
+- The web runtime package (`@maplibre/native-ffi-runtime-*`) installs no
+  plugin bridge (`mlnWebSetPluginBridge`; mln-rs ships it as
+  `ffi/c/web-package/plugin_bridge.js`), so `loadPlugin` with a web module
+  fails there, and Dart build hooks build no wasm. Plugins are therefore
+  native only; on web `MapLibrePlugin.entryPoint` is null and the registry
+  skips them.
+- `PluginTileCancelInfo` has only the source id, its JSON and the tile, and
+  the handler of a source type is shared by every runtime, so a cancel
+  can't be matched to the map or the `TileRequestHandle` it belongs to.
+  Two maps with a source of the same id (the same style twice, or a map
+  and its overview) look alike. So a cancel only marks the requests as a
+  hint (`TileRequest.isCancelled`) and every request is still answered;
+  dropping it would leave the other map without the tile. A request id or
+  the runtime in the fetch and cancel info would let a cancel stop exactly
+  one request.
 - **A fallback font face that fails to load (a missing file, no network)
   blanks the characters of its `unicode-range` instead of falling through to
   the next face that covers them** (0.202612.5). The map takes each

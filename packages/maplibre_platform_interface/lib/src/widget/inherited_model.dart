@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
-import 'package:maplibre_platform_interface/src/widget/map_plugin_registry.dart';
+import 'package:maplibre_platform_interface/src/widget/map_child_registry.dart';
 
 /// What a widget below a [MapLibreMap] depends on, so that it only rebuilds
 /// when that changes.
@@ -30,7 +30,7 @@ class MapLibreInheritedModel extends InheritedModel<MapLibreAspect> {
     this.styleRevision = 0,
     this.viewRevision = 0,
     this.renderingPaused = false,
-    this.plugins,
+    this.mapChildren,
     super.key,
   });
 
@@ -60,8 +60,8 @@ class MapLibreInheritedModel extends InheritedModel<MapLibreAspect> {
   /// [MapController.isRenderingPaused] when this model was built.
   final bool renderingPaused;
 
-  /// The [MapPlugin]s below the map register here.
-  final MapPluginRegistry? plugins;
+  /// The [MapChild]s below the map register here.
+  final MapChildRegistry? mapChildren;
 
   static MapLibreInheritedModel? _of(
     BuildContext context,
@@ -91,8 +91,9 @@ class MapLibreInheritedModel extends InheritedModel<MapLibreAspect> {
       _of(context, MapLibreAspect.style)?.style;
 
   /// The registry of the closest map, without depending on it.
-  static MapPluginRegistry? maybePluginsOf(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<MapLibreInheritedModel>()?.plugins;
+  static MapChildRegistry? maybeChildrenOf(BuildContext context) => context
+      .getInheritedWidgetOfExactType<MapLibreInheritedModel>()
+      ?.mapChildren;
 
   bool _controllerChanged(MapLibreInheritedModel oldWidget) =>
       !identical(mapController, oldWidget.mapController) ||

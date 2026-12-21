@@ -3,49 +3,49 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
-/// A mounted [MapPlugin], as the map sees it.
-abstract interface class MapPluginEntry {
-  /// The current widget of the plugin.
-  MapPlugin get plugin;
+/// A mounted [MapChild], as the map sees it.
+abstract interface class MapChildEntry {
+  /// The current widget of the map child.
+  MapChild get mapChild;
 }
 
-/// The [MapPlugin]s below a map. The map combines what they declare with
+/// The [MapChild]s below a map. The map combines what they declare with
 /// its own parameters.
-class MapPluginRegistry {
+class MapChildRegistry {
   /// Creates a registry that calls [onChanged] after the frame in which
-  /// plugins were added, removed or changed.
-  MapPluginRegistry(this.onChanged);
+  /// map children were added, removed or changed.
+  MapChildRegistry(this.onChanged);
 
-  /// Called once after a frame in which the plugins changed. `structural`
-  /// is false when only the layers or the order of plugins changed, and true
-  /// when plugins came or went, or changed their callbacks or limits.
+  /// Called once after a frame in which the map children changed. `structural`
+  /// is false when only the layers or the order of map children changed, and true
+  /// when map children came or went, or changed their callbacks or limits.
   final void Function({required bool structural}) onChanged;
 
-  final _entries = <MapPluginEntry>{};
+  final _entries = <MapChildEntry>{};
 
-  /// The registered plugins, in no particular order.
-  Set<MapPluginEntry> get entries => _entries;
+  /// The registered map children, in no particular order.
+  Set<MapChildEntry> get entries => _entries;
 
   var _scheduled = false;
   var _structural = false;
   var _disposed = false;
 
   /// Adds [entry], which was just mounted.
-  void add(MapPluginEntry entry) {
+  void add(MapChildEntry entry) {
     if (_entries.add(entry)) _changed(structural: true);
   }
 
   /// Notes that the widget of [entry] changed: only its layers, unless
   /// [structural].
-  void update(MapPluginEntry entry, {required bool structural}) =>
+  void update(MapChildEntry entry, {required bool structural}) =>
       _changed(structural: structural);
 
-  /// Has the map find the order of the plugins again, as they may have
+  /// Has the map find the order of the map children again, as they may have
   /// moved in the tree without a change of their own.
   void checkOrder() => _changed(structural: false);
 
   /// Removes [entry], which is about to be unmounted.
-  void remove(MapPluginEntry entry) {
+  void remove(MapChildEntry entry) {
     if (_entries.remove(entry)) _changed(structural: true);
   }
 
@@ -56,7 +56,7 @@ class MapPluginRegistry {
     _structural |= structural;
     if (_scheduled || _disposed) return;
     _scheduled = true;
-    // Plugins change while the tree builds, where the map must not rebuild.
+    // Map children change while the tree builds, where the map must not rebuild.
     SchedulerBinding.instance
       ..addPostFrameCallback((_) {
         _scheduled = false;
@@ -68,16 +68,16 @@ class MapPluginRegistry {
   }
 }
 
-/// The render object of a [MapPlugin]. It fills the map, lays its child out
+/// The render object of a [MapChild]. It fills the map, lays its child out
 /// like a child of the map, and takes part in hit tests without taking the
-/// hit, so that the map finds the plugins under a pointer in the order that
+/// hit, so that the map finds the map children under a pointer in the order that
 /// Flutter hit-tests them: the topmost first, inner before outer.
-class RenderMapPlugin extends RenderProxyBox {
+class RenderMapChild extends RenderProxyBox {
   /// Creates the render object of [entry].
-  RenderMapPlugin(this.entry);
+  RenderMapChild(this.entry);
 
-  /// The plugin that this render object belongs to.
-  MapPluginEntry entry;
+  /// The map child that this render object belongs to.
+  MapChildEntry entry;
 
   @override
   void performLayout() {
@@ -100,20 +100,20 @@ class RenderMapPlugin extends RenderProxyBox {
   }
 }
 
-/// Builds a [RenderMapPlugin].
-class MapPluginRenderWidget extends SingleChildRenderObjectWidget {
+/// Builds a [RenderMapChild].
+class MapChildRenderWidget extends SingleChildRenderObjectWidget {
   /// Creates the render widget of [entry].
-  const MapPluginRenderWidget({required this.entry, super.child, super.key});
+  const MapChildRenderWidget({required this.entry, super.child, super.key});
 
-  /// The plugin.
-  final MapPluginEntry entry;
-
-  @override
-  RenderMapPlugin createRenderObject(BuildContext context) =>
-      RenderMapPlugin(entry);
+  /// The map child.
+  final MapChildEntry entry;
 
   @override
-  void updateRenderObject(BuildContext context, RenderMapPlugin renderObject) {
+  RenderMapChild createRenderObject(BuildContext context) =>
+      RenderMapChild(entry);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderMapChild renderObject) {
     renderObject.entry = entry;
   }
 }

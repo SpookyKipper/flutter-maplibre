@@ -1058,3 +1058,101 @@ Map<String, Object?> decodeRegionMetadata(Uint8List bytes) {
   }
   return const {};
 }
+
+/// Extension methods for [TileCoordinates].
+extension TileCoordinatesExt on TileCoordinates {
+  /// This tile in the C API.
+  mln.CanonicalTileId toMln() => mln.CanonicalTileId(z: z, x: x, y: y);
+}
+
+/// Extension methods for the [mln.CanonicalTileId] class.
+extension MlnCanonicalTileIdExt on mln.CanonicalTileId {
+  /// This tile as [TileCoordinates].
+  TileCoordinates toTileCoordinates() => TileCoordinates(z: z, x: x, y: y);
+}
+
+/// Extension methods for [SourceTileSelection].
+extension SourceTileSelectionExt on SourceTileSelection {
+  /// This selection in the C API.
+  mln.SourceTileSelection toMln() => switch (this) {
+    SourceTileSelectionAll() => const mln.SourceTileSelection.all(),
+    SourceTileSelectionTile(:final tile) => mln.SourceTileSelection.tile(
+      tile.toMln(),
+    ),
+    SourceTileSelectionRegion(:final region) => mln.SourceTileSelection.region(
+      region.toMln(),
+    ),
+  };
+}
+
+/// Extension methods for [TileScheme].
+extension TileSchemeExt on TileScheme {
+  /// This scheme in the C API.
+  mln.StyleTileScheme toMln() => switch (this) {
+    TileScheme.xyz => mln.StyleTileScheme.xyz,
+    TileScheme.tms => mln.StyleTileScheme.tms,
+  };
+}
+
+/// Extension methods for [SourceType].
+extension SourceTypeExt on SourceType {
+  /// The options of this source type in the C API.
+  mln.PluginSourceTypeOptions toMln() => mln.PluginSourceTypeOptions(
+    name: name,
+    minZoom: minZoom.toDouble(),
+    maxZoom: maxZoom.toDouble(),
+    tileSize: tileSize,
+    scheme: scheme.toMln(),
+    bounds: bounds?.toMln(),
+    attribution: attribution,
+    kindOptions: switch (this) {
+      GeometrySourceType(
+        :final buffer,
+        :final tolerance,
+        :final clip,
+        :final wrap,
+      ) =>
+        mln.PluginSourceTypeOptionsKindOptionsGeometry(
+          mln.PluginGeometrySourceOptions(
+            buffer: buffer,
+            tolerance: tolerance,
+            clip: clip,
+            wrap: wrap,
+          ),
+        ),
+      RasterSourceType() =>
+        const mln.PluginSourceTypeOptionsKindOptionsRaster(),
+      RasterDemSourceType(:final encoding) =>
+        mln.PluginSourceTypeOptionsKindOptionsRasterDem(
+          mln.PluginRasterDemSourceOptions(
+            encoding: encoding is RasterDemTerrariumEncoding
+                ? mln.StyleRasterDemEncoding.terrarium
+                : mln.StyleRasterDemEncoding.mapbox,
+          ),
+        ),
+    },
+  );
+}
+
+/// Extension methods for [TileResponse].
+extension TileResponseExt on TileResponse {
+  /// This answer in the C API.
+  mln.PluginTileResponse toMln() => switch (this) {
+    TileResponseGeoJson(:final data) => mln.PluginTileResponse.geojson(
+      mln.PluginTileJson(json: data.toJson()),
+    ),
+    TileResponseMvt(:final bytes) => mln.PluginTileResponse.mvt(
+      mln.PluginTileBytes(bytes: bytes),
+    ),
+    TileResponseMlt(:final bytes) => mln.PluginTileResponse.mlt(
+      mln.PluginTileBytes(bytes: bytes),
+    ),
+    TileResponseImage(:final bytes) => mln.PluginTileResponse.encodedImage(
+      mln.PluginTileBytes(bytes: bytes),
+    ),
+    TileResponseEmpty() => const mln.PluginTileResponse.empty(
+      mln.PluginTileTimes(),
+    ),
+    TileResponseMissing() => const mln.PluginTileResponse.missing(),
+  };
+}

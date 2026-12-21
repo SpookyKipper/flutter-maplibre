@@ -29,7 +29,7 @@
   follow the Flutter input, not the mln-rs grouping: `secondaryDrag` sets
   the rotate fields of the mln-rs drag, `twoFingerDrag` the pinch pitch.
   The scroll wheel and keyboard options are the detector's own, because the
-  detector does those steps itself. `MapPlugin.gestures` only turns
+  detector does those steps itself. `MapChild.gestures` only turns
   gestures off; the options of the map's own `MapOptions.gestures` stay.
 - **The glide after a release is `MapOptions.momentum`, a `CameraMomentum`
   with an `AxisMomentum` per axis (friction, curve or none), as in mln-rs,
@@ -247,7 +247,7 @@
   sit on the base class; the detector and `toMln` switch on the subclass,
   and `MapGestures.mouseDrag` is the drag that pans in either mode.
   `restrictedBy` keeps the mode and options of the map's own gestures, and
-  a plugin's gestures only turn gestures off, whatever their mode. There is
+  a map child's gestures only turn gestures off, whatever their mode. There is
   no cooperative `none()` yet.
 - **`MapGestures.cooperative()` (`CooperativeGestures`) leaves a lone
   touch drag and a plain scroll wheel to the page, as GL JS's

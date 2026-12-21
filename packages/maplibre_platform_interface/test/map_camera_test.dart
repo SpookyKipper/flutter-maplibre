@@ -139,9 +139,9 @@ void main() {
     expect(platform.sink.panned.dx, greaterThan(50));
   });
 
-  testWidgets('plugins keep the camera of the map', (tester) async {
-    await pumpMap(tester, camera: _camera(1), children: [const MapPlugin()]);
-    await pumpMap(tester, camera: _camera(2), children: [const MapPlugin()]);
+  testWidgets('map children keep the camera of the map', (tester) async {
+    await pumpMap(tester, camera: _camera(1), children: [const MapChild()]);
+    await pumpMap(tester, camera: _camera(2), children: [const MapChild()]);
     expect(platform.state.applied, [_camera(2)]);
     await drag(tester);
     expect(platform.sink.panned, Offset.zero);

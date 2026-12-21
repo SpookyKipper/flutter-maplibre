@@ -1,8 +1,8 @@
 # User location
 
-- **User location is a `MapPlugin`, `UserLocationLayer`, fed by a
+- **User location is a `MapChild`, `UserLocationLayer`, fed by a
   `Stream<UserLocation>`; there is no `PermissionManager`.** Tracking runs in
-  Dart over `animateCamera`, and the plugin's `onCameraMoveStart` stops it
+  Dart over `animateCamera`, and its `MapChild.onCameraMoveStart` stops it
   when a gesture moves the map. `trackingAlignment` becomes the camera `focus`
   of each follow: mln-rs draws the center at the focus even on a pitched,
   turned map, tilts around it and keeps it at the same fraction of the visible
@@ -24,9 +24,9 @@
   circle (`circle-pitch-alignment/scale: map`) and the heading
   (`icon-pitch-alignment: map`) also lie flat on a tilted map. The Android
   SDK's default `LocationComponent` renderer uses a GeoJSON source and style
-  layers too. The layers are `MapPlugin.layers`, so they stay on every style;
+  layers too. The layers are `MapChild.layers`, so they stay on every style;
   each is a private type of its own, so that the generated ids match them
-  again on every fix, and the plugin gets the same instances while nothing
+  again on every fix, and the `MapChild` gets the same instances while nothing
   changed. The layer doesn't depend on `CameraPosition.of`, so it doesn't
   rebuild while the camera moves. Each fix writes the one-feature sources
   once; nothing changes per frame, so the dot jumps from fix to fix as in

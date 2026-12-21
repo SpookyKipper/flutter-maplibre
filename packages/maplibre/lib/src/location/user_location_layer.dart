@@ -7,7 +7,7 @@ import 'package:maplibre/src/location/user_location_style_layers.dart';
 
 /// Shows the user location on the [MapLibreMap] by using it in
 /// [MapLibreMap.children], and moves the camera with it while [tracking].
-/// It is a [MapPlugin] of the map.
+/// It is a [MapChild] of the map.
 ///
 /// The layer takes its locations from a stream, so it works the same on
 /// every platform and with any location source. It asks for no permission;
@@ -112,7 +112,7 @@ class _UserLocationLayerState extends State<UserLocationLayer> {
 
   /// The layers that show the location, which change only with the location,
   /// the widget and the heading image, so that a rebuild of the parent hands
-  /// the plugin the same layers.
+  /// the map child the same layers.
   List<Layer> _layers = const [];
 
   @override
@@ -273,5 +273,5 @@ class _UserLocationLayerState extends State<UserLocationLayer> {
 
   @override
   Widget build(BuildContext context) =>
-      MapPlugin(onCameraMoveStart: _onCameraMoveStart, layers: _layers);
+      MapChild(onCameraMoveStart: _onCameraMoveStart, layers: _layers);
 }

@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 import 'package:maplibre_platform_interface/src/layer/annotation_manager.dart';
 import 'package:maplibre_platform_interface/src/widget/inherited_model.dart';
-import 'package:maplibre_platform_interface/src/widget/map_plugin_registry.dart';
+import 'package:maplibre_platform_interface/src/widget/map_child_registry.dart';
 
 /// The [State] of the [MapLibreMap] widget.
 abstract class MapLibreMapState extends State<MapLibreMap>
@@ -94,10 +94,10 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     if (targetCamera != null && targetCamera != oldWidget.camera) {
       applyCamera(targetCamera);
     }
-    // Plugins among the new children may have moved.
+    // Map children among the new children may have moved.
     if (!identical(oldWidget.children, widget.children) &&
-        _plugins.entries.length > 1) {
-      _plugins.checkOrder();
+        _mapChildren.entries.length > 1) {
+      _mapChildren.checkOrder();
     }
     didUpdateCallbacks();
   }
@@ -760,32 +760,34 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     };
   }
 
-  /// The [MapPlugin]s below the map.
-  late final MapPluginRegistry _plugins = MapPluginRegistry(_onPluginsChanged);
+  /// The [MapChild]s below the map.
+  late final MapChildRegistry _mapChildren = MapChildRegistry(
+    _onChildrenChanged,
+  );
 
-  /// The registered plugins in tree order: outer before inner, earlier
+  /// The registered map children in tree order: outer before inner, earlier
   /// before later.
-  List<MapPluginEntry> _pluginOrder = const [];
+  List<MapChildEntry> _childOrder = const [];
 
-  /// Counts the changes of the plugins, so that [effectiveWidget] combines
+  /// Counts the changes of the map children, so that [effectiveWidget] combines
   /// them again.
-  var _pluginsVersion = 0;
+  var _mapChildrenVersion = 0;
 
   MapLibreMap? _map;
   MapLibreMap? _mapOf;
   var _mapVersion = -1;
 
-  /// The plugins at the start of the current drag, which get its moves and
+  /// The map children at the start of the current drag, which get its moves and
   /// its end.
-  List<MapPluginEntry> _dragPlugins = const [];
+  List<MapChildEntry> _dragChildren = const [];
 
-  /// The [Stack] of [MapLibreMap.children], where the plugins are found.
+  /// The [Stack] of [MapLibreMap.children], where the map children are found.
   final GlobalKey _childrenKey = GlobalKey();
 
-  /// The map as the app and the [MapPlugin]s below it declare it together:
-  /// the widget with the layers of the plugins after [MapLibreMap.layers],
-  /// and callbacks that also call the callbacks of the plugins. A callback
-  /// is null while neither the app nor a plugin sets it.
+  /// The map as the app and the [MapChild]s below it declare it together:
+  /// the widget with the layers of the map children after [MapLibreMap.layers],
+  /// and callbacks that also call the callbacks of the map children. A callback
+  /// is null while neither the app nor a map child sets it.
   ///
   /// Platforms read the callbacks from here instead of [widget], and update
   /// what they listen for in [didUpdateCallbacks].
@@ -794,27 +796,27 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     final cached = _map;
     if (cached != null &&
         identical(_mapOf, widget) &&
-        _mapVersion == _pluginsVersion) {
+        _mapVersion == _mapChildrenVersion) {
       return cached;
     }
     _mapOf = widget;
-    _mapVersion = _pluginsVersion;
-    return _map = _pluginOrder.isEmpty ? widget : _combine(widget);
+    _mapVersion = _mapChildrenVersion;
+    return _map = _childOrder.isEmpty ? widget : _combine(widget);
   }
 
   /// Called when the callbacks of [effectiveWidget] may have changed: after
-  /// [didUpdateWidget] and when the plugins changed.
+  /// [didUpdateWidget] and when the map children changed.
   @protected
   void didUpdateCallbacks() {}
 
-  void _onPluginsChanged({required bool structural}) {
+  void _onChildrenChanged({required bool structural}) {
     if (!mounted) return;
     final layerFlags = _layerFlags;
-    // The walk also finds plugins that moved in the tree. Only plugins that
+    // The walk also finds map children that moved in the tree. Only map children that
     // come, go or change what they listen for need the platform and a
     // rebuild.
-    _pluginOrder = _pluginsInTreeOrder();
-    _pluginsVersion++;
+    _childOrder = _mapChildrenInTreeOrder();
+    _mapChildrenVersion++;
     _annotations.update(effectiveWidget.layers);
     if (structural) didUpdateCallbacks();
     if (structural || _layerFlags != layerFlags) setState(() {});
@@ -824,12 +826,12 @@ abstract class MapLibreMapState extends State<MapLibreMap>
   (bool, bool, bool) get _layerFlags =>
       (_layersDraggable, _layersClickable, _layersHoverable);
 
-  List<MapPluginEntry> _pluginsInTreeOrder() {
-    final registered = _plugins.entries;
+  List<MapChildEntry> _mapChildrenInTreeOrder() {
+    final registered = _mapChildren.entries;
     if (registered.isEmpty) return const [];
-    final order = <MapPluginEntry>[];
+    final order = <MapChildEntry>[];
     void visit(Element element) {
-      if (element case StatefulElement(state: final MapPluginEntry entry)
+      if (element case StatefulElement(state: final MapChildEntry entry)
           when registered.contains(entry)) {
         order.add(entry);
       }
@@ -840,39 +842,39 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     return order;
   }
 
-  /// The plugins at [point], in the order that Flutter hit-tests them: the
+  /// The map children at [point], in the order that Flutter hit-tests them: the
   /// topmost first, inner before outer.
-  List<MapPluginEntry> _pluginsAt(Offset point) {
+  List<MapChildEntry> _mapChildrenAt(Offset point) {
     final box = _childrenKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return const [];
     final result = BoxHitTestResult();
     box.hitTest(result, position: point);
-    final registered = _plugins.entries;
+    final registered = _mapChildren.entries;
     return [
       for (final hit in result.path)
-        if (hit.target case RenderMapPlugin(:final entry)
+        if (hit.target case RenderMapChild(:final entry)
             when registered.contains(entry))
           entry,
     ];
   }
 
-  /// The movements that [MapOptions.movements] and every plugin allow. None
+  /// The movements that [MapOptions.movements] and every map child allow. None
   /// while [MapLibreMap.camera] drives the camera.
-  MapMovements get _movements => _pluginOrder.fold(
+  MapMovements get _movements => _childOrder.fold(
     widget.camera == null ? options.movements : const MapMovements.none(),
-    (movements, entry) => movements.restrictedBy(entry.plugin.movements),
+    (movements, entry) => movements.restrictedBy(entry.mapChild.movements),
   );
 
-  /// The gestures that [MapOptions.gestures] and every plugin allow.
-  MapGestures get _gestures => _pluginOrder.fold(
+  /// The gestures that [MapOptions.gestures] and every map child allow.
+  MapGestures get _gestures => _childOrder.fold(
     options.gestures,
-    (gestures, entry) => gestures.restrictedBy(entry.plugin.gestures),
+    (gestures, entry) => gestures.restrictedBy(entry.mapChild.gestures),
   );
 
   MapLibreMap _combine(MapLibreMap app) {
-    final plugins = _pluginOrder;
-    bool any(Object? Function(MapPlugin plugin) pick) =>
-        plugins.any((entry) => pick(entry.plugin) != null);
+    final mapChildren = _childOrder;
+    bool any(Object? Function(MapChild mapChild) pick) =>
+        mapChildren.any((entry) => pick(entry.mapChild) != null);
     final drags =
         any((p) => p.onDragStart) ||
         any((p) => p.onDrag) ||
@@ -897,10 +899,10 @@ abstract class MapLibreMapState extends State<MapLibreMap>
       onLongClick: _atPointer(app.onLongClick, (p) => p.onLongClick),
       onDragStart: drags
           ? (event) {
-              final at = _dragPlugins = _pluginsAt(event.screenPoint);
+              final at = _dragChildren = _mapChildrenAt(event.screenPoint);
               return _inOrder([
                 for (final entry in at)
-                  if (entry.plugin.onDragStart case final callback?)
+                  if (entry.mapChild.onDragStart case final callback?)
                     _whileRegistered(entry, callback),
                 ?onDragStart,
               ], event);
@@ -908,18 +910,18 @@ abstract class MapLibreMapState extends State<MapLibreMap>
           : onDragStart,
       onDrag: drags
           ? (event) {
-              for (final entry in _dragPlugins) {
-                _callPlugin(entry, () => entry.plugin.onDrag?.call(event));
+              for (final entry in _dragChildren) {
+                _callChild(entry, () => entry.mapChild.onDrag?.call(event));
               }
               onDrag?.call(event);
             }
           : onDrag,
       onDragEnd: drags
           ? (event) {
-              final at = _dragPlugins;
-              _dragPlugins = const [];
+              final at = _dragChildren;
+              _dragChildren = const [];
               for (final entry in at) {
-                _callPlugin(entry, () => entry.plugin.onDragEnd?.call(event));
+                _callChild(entry, () => entry.mapChild.onDragEnd?.call(event));
               }
               onDragEnd?.call(event);
             }
@@ -958,38 +960,38 @@ abstract class MapLibreMapState extends State<MapLibreMap>
       onResize: _toAll(app.onResize, (p) => p.onResize),
       layers: [
         ...app.layers,
-        for (final entry in plugins) ...entry.plugin.layers,
+        for (final entry in mapChildren) ...entry.mapChild.layers,
       ],
       paused: app.paused,
       children: app.children,
     );
   }
 
-  /// Calls the callback that [pick] picks of every plugin, in tree order,
+  /// Calls the callback that [pick] picks of every map child, in tree order,
   /// and then [app].
   void Function(T)? _toAll<T>(
     void Function(T)? app,
-    void Function(T)? Function(MapPlugin plugin) pick,
+    void Function(T)? Function(MapChild mapChild) pick,
   ) {
-    if (!_pluginOrder.any((entry) => pick(entry.plugin) != null)) return app;
+    if (!_childOrder.any((entry) => pick(entry.mapChild) != null)) return app;
     return (event) {
-      for (final entry in _pluginOrder) {
-        _callPlugin(entry, () => pick(entry.plugin)?.call(event));
+      for (final entry in _childOrder) {
+        _callChild(entry, () => pick(entry.mapChild)?.call(event));
       }
       app?.call(event);
     };
   }
 
-  /// Calls the callback that [pick] picks of the plugins at the event, and
+  /// Calls the callback that [pick] picks of the map children at the event, and
   /// then [app].
   MapEventCallback<T>? _atPointer<T extends MapEventUserInput>(
     MapEventCallback<T>? app,
-    MapEventCallback<T>? Function(MapPlugin plugin) pick,
+    MapEventCallback<T>? Function(MapChild mapChild) pick,
   ) {
-    if (!_pluginOrder.any((entry) => pick(entry.plugin) != null)) return app;
+    if (!_childOrder.any((entry) => pick(entry.mapChild) != null)) return app;
     return (event) {
-      for (final entry in _pluginsAt(event.screenPoint)) {
-        _callPlugin(entry, () => pick(entry.plugin)?.call(event));
+      for (final entry in _mapChildrenAt(event.screenPoint)) {
+        _callChild(entry, () => pick(entry.mapChild)?.call(event));
       }
       app?.call(event);
     };
@@ -999,24 +1001,24 @@ abstract class MapLibreMapState extends State<MapLibreMap>
   /// [Future] before it calls the next.
   FutureOr<void> Function(T)? _inOrderAtPointer<T extends MapEventUserInput>(
     FutureOr<void> Function(T)? app,
-    FutureOr<void> Function(T)? Function(MapPlugin plugin) pick,
+    FutureOr<void> Function(T)? Function(MapChild mapChild) pick,
   ) {
-    if (!_pluginOrder.any((entry) => pick(entry.plugin) != null)) return app;
+    if (!_childOrder.any((entry) => pick(entry.mapChild) != null)) return app;
     return (event) => _inOrder([
-      for (final entry in _pluginsAt(event.screenPoint))
-        if (pick(entry.plugin) case final callback?)
+      for (final entry in _mapChildrenAt(event.screenPoint))
+        if (pick(entry.mapChild) case final callback?)
           _whileRegistered(entry, callback),
       ?app,
     ], event);
   }
 
-  /// [callback] of the plugin of [entry], which does nothing once the
-  /// plugin is gone, for example while an earlier callback was awaited.
+  /// [callback] of the map child of [entry], which does nothing once the
+  /// map child is gone, for example while an earlier callback was awaited.
   FutureOr<void> Function(T) _whileRegistered<T>(
-    MapPluginEntry entry,
+    MapChildEntry entry,
     FutureOr<void> Function(T) callback,
   ) =>
-      (event) => _plugins.entries.contains(entry) ? callback(event) : null;
+      (event) => _mapChildren.entries.contains(entry) ? callback(event) : null;
 
   /// Calls [callbacks] one after another, each once the [Future] of the one
   /// before completes. Reports their errors.
@@ -1045,14 +1047,14 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     }
   }
 
-  /// Calls [call], a callback of the plugin of [entry] while it is
+  /// Calls [call], a callback of the map child of [entry] while it is
   /// registered, and reports its errors.
-  void _callPlugin(MapPluginEntry entry, void Function() call) {
-    if (!_plugins.entries.contains(entry)) return;
+  void _callChild(MapChildEntry entry, void Function() call) {
+    if (!_mapChildren.entries.contains(entry)) return;
     try {
       call();
     } on Object catch (error, stack) {
-      _reportError(error, stack, 'while handling a map event of a plugin');
+      _reportError(error, stack, 'while handling a map event of a map child');
     }
   }
 
@@ -1133,7 +1135,7 @@ abstract class MapLibreMapState extends State<MapLibreMap>
     _listenedStyle?.removeListener(_onStyleChanged);
     _styleRevision.dispose();
     _styleLayers?.callbacksChanged.removeListener(_onStyleCallbacksChanged);
-    _plugins.dispose();
+    _mapChildren.dispose();
     super.dispose();
   }
 
@@ -1210,7 +1212,7 @@ abstract class MapLibreMapState extends State<MapLibreMap>
                     styleRevision: styleRevision,
                     viewRevision: viewRevision,
                     renderingPaused: _renderingPaused,
-                    plugins: _plugins,
+                    mapChildren: _mapChildren,
                     child: children!,
                   ),
               child: isInitialized

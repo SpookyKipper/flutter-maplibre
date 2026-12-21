@@ -436,4 +436,4 @@ final attributions = StyleController.maybeOf(context)?.attributions;
 ```
 
 Widgets in `children` can also add layers, callbacks and limits to the map
-with `MapPlugin`, see [Plugins](../plugins.md).
+with `MapPlugin`, see [Map children](../children.md).

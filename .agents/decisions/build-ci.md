@@ -36,6 +36,20 @@
   plugin is listed in `_pluginPackages` of `tool/check-release.dart`, and
   its pub.dev admin settings take the tag pattern
   `{package}-v{{version}}`.
+- **Engine plugin packages, such as `maplibre_debug`, build their
+  Rust crate in the app's build with `native_toolchain_rust` from their
+  `hook/build.dart`, and only if rustup is installed; no plugin binary is
+  prebuilt or published.** Without rustup, or when the build fails, the hook
+  bundles nothing, so the app still builds and the plugin reports
+  `isAvailable` false. Flutter shows a hook's output only when the hook
+  fails, so the package docs say this instead of a build message. GitHub
+  runners have rustup, and the native integration test jobs pass
+  `--dart-define=REQUIRE_PLUGINS=true`, so a plugin that stops building
+  fails the plugin test instead of skipping it. The crate pins the mln-rs
+  revision of the pinned `maplibre_native_ffi` (a plugin built against
+  another revision can fail to load), so raising `maplibre_native_ffi`
+  raises the `rev` in each plugin's `Cargo.toml` and its `Cargo.lock`. `rust-toolchain.toml` pins the Rust version and
+  lists every target, which `native_toolchain_rust` requires.
 - **Every workflow job runs with an explicit `permissions` block that grants
   only what it needs, at the top of the workflow or on the job.** The default
   `GITHUB_TOKEN` can write to the repository, and CodeQL flags workflows

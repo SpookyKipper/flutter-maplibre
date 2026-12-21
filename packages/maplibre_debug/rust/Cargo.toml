@@ -1,0 +1,23 @@
+[package]
+name = "maplibre-debug"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "maplibre_debug"
+crate-type = ["cdylib"]
+
+# The revision is the mln-rs revision of the pinned maplibre_native_ffi
+# (packages/maplibre_native/pubspec.yaml). A plugin built against another
+# revision can fail to load: bump it with every maplibre_native_ffi release.
+[dependencies]
+mln_debug_overlays = { package = "mln-rs-debug-overlays", git = "https://github.com/maplibre/mln-rs", rev = "7c072e8ce2137bcd3f74143bd044ee8569207009" }
+mln_plugin = { package = "mln-rs-plugin", git = "https://github.com/maplibre/mln-rs", rev = "7c072e8ce2137bcd3f74143bd044ee8569207009" }
+mln_plugin_c = { package = "mln-rs-plugin-c", git = "https://github.com/maplibre/mln-rs", rev = "7c072e8ce2137bcd3f74143bd044ee8569207009" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = "debuginfo"

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 import 'package:maplibre_platform_interface/src/layer/annotation_manager.dart';
 import 'package:maplibre_platform_interface/src/widget/inherited_model.dart';
-import 'package:maplibre_platform_interface/src/widget/map_plugin.dart';
+import 'package:maplibre_platform_interface/src/widget/map_child.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'shared/test_gestures.dart';
@@ -57,7 +57,7 @@ class _State extends MapLibreMapState {
   @override
   void didUpdateCallbacks() => callbackUpdates++;
 
-  /// The map with the plugins, for the tests.
+  /// The map with the map children, for the tests.
   MapLibreMap get combined => effectiveWidget;
 
   @override
@@ -188,7 +188,7 @@ void main() {
         ),
       ),
     );
-    // The plugins register after the first frame.
+    // The map children register after the first frame.
     await tester.pumpAndSettle();
   }
 
@@ -210,32 +210,33 @@ void main() {
   }
 
   group('events', () {
-    testWidgets('a tap goes to the plugins, the topmost first, then the map', (
-      tester,
-    ) async {
-      MapEventClick? seen;
-      await pumpMap(
-        tester,
-        onClick: (event) {
-          calls.add('map');
-          expect(event, same(seen));
-        },
-        children: [
-          MapPlugin(
-            onClick: (event) {
-              calls.add('outer');
-              seen ??= event;
-            },
-            child: MapPlugin(onClick: (event) => calls.add('inner')),
-          ),
-          MapPlugin(onClick: (event) => calls.add('top')),
-        ],
-      );
-      await tap(tester, const Offset(100, 100));
-      expect(calls, ['top', 'inner', 'outer', 'map']);
-    });
+    testWidgets(
+      'a tap goes to the map children, the topmost first, then the map',
+      (tester) async {
+        MapEventClick? seen;
+        await pumpMap(
+          tester,
+          onClick: (event) {
+            calls.add('map');
+            expect(event, same(seen));
+          },
+          children: [
+            MapChild(
+              onClick: (event) {
+                calls.add('outer');
+                seen ??= event;
+              },
+              child: MapChild(onClick: (event) => calls.add('inner')),
+            ),
+            MapChild(onClick: (event) => calls.add('top')),
+          ],
+        );
+        await tap(tester, const Offset(100, 100));
+        expect(calls, ['top', 'inner', 'outer', 'map']);
+      },
+    );
 
-    testWidgets('a positioned plugin only gets the taps inside it', (
+    testWidgets('a positioned map child only gets the taps inside it', (
       tester,
     ) async {
       await pumpMap(
@@ -247,22 +248,22 @@ void main() {
             top: 0,
             width: 100,
             height: 100,
-            child: MapPlugin(onClick: (_) => calls.add('plugin')),
+            child: MapChild(onClick: (_) => calls.add('mapChild')),
           ),
         ],
       );
       await tap(tester, const Offset(50, 50));
       await tap(tester, const Offset(300, 300));
-      expect(calls, ['plugin', 'map', 'map']);
+      expect(calls, ['mapChild', 'map', 'map']);
     });
 
-    testWidgets('a plugin lets the map get the pointers its child misses', (
+    testWidgets('a map child lets the map get the pointers its child misses', (
       tester,
     ) async {
       await pumpMap(
         tester,
         children: [
-          MapPlugin(
+          MapChild(
             child: SizedBox.square(
               dimension: 100,
               child: GestureDetector(
@@ -279,18 +280,18 @@ void main() {
       expect(platform.camera.panned.dx, greaterThan(50));
     });
 
-    testWidgets('a plugin is heard while the app sets no callback', (
+    testWidgets('a map child is heard while the app sets no callback', (
       tester,
     ) async {
       await pumpMap(
         tester,
-        children: [MapPlugin(onClick: (_) => calls.add('plugin'))],
+        children: [MapChild(onClick: (_) => calls.add('mapChild'))],
       );
       await tap(tester, const Offset(100, 100));
-      expect(calls, ['plugin']);
+      expect(calls, ['mapChild']);
     });
 
-    testWidgets('preventDefault of a plugin keeps the map from zooming', (
+    testWidgets('preventDefault of a map child keeps the map from zooming', (
       tester,
     ) async {
       MapEventDoubleClick? seen;
@@ -298,7 +299,7 @@ void main() {
         tester,
         onDoubleClick: (event) => seen = event,
         children: [
-          MapPlugin(
+          MapChild(
             onDoubleClick: (event) async {
               await Future<void>.delayed(const Duration(milliseconds: 10));
               event.preventDefault();
@@ -314,7 +315,7 @@ void main() {
       expect(platform.camera.zoomed, 0);
     });
 
-    testWidgets('a drag goes to the plugins at its start until it ends', (
+    testWidgets('a drag goes to the map children at its start until it ends', (
       tester,
     ) async {
       await pumpMap(
@@ -328,7 +329,7 @@ void main() {
             top: 0,
             width: 100,
             height: 100,
-            child: MapPlugin(
+            child: MapChild(
               onDragStart: (event) {
                 calls.add('start');
                 event.preventDefault();
@@ -339,7 +340,7 @@ void main() {
           ),
         ],
       );
-      // Ends far outside the plugin.
+      // Ends far outside the map child.
       await drag(tester, const Offset(50, 50), const Offset(400, 0));
       expect(calls.first, 'start');
       expect(calls[1], 'map start true');
@@ -352,52 +353,54 @@ void main() {
       expect(platform.camera.panned.dx, greaterThan(50));
     });
 
-    testWidgets('other events go to every plugin in tree order, then the map', (
-      tester,
-    ) async {
-      await pumpMap(
-        tester,
-        onIdle: (_) => calls.add('map'),
-        children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            width: 10,
-            height: 10,
-            child: MapPlugin(onIdle: (_) => calls.add('first')),
-          ),
-          MapPlugin(onIdle: (_) => calls.add('second')),
-        ],
-      );
-      platform.state.combined.onIdle!(const MapEventIdle());
-      expect(calls, ['first', 'second', 'map']);
-    });
+    testWidgets(
+      'other events go to every map child in tree order, then the map',
+      (tester) async {
+        await pumpMap(
+          tester,
+          onIdle: (_) => calls.add('map'),
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              width: 10,
+              height: 10,
+              child: MapChild(onIdle: (_) => calls.add('first')),
+            ),
+            MapChild(onIdle: (_) => calls.add('second')),
+          ],
+        );
+        platform.state.combined.onIdle!(const MapEventIdle());
+        expect(calls, ['first', 'second', 'map']);
+      },
+    );
 
-    testWidgets('an error of a plugin does not stop the others', (
+    testWidgets('an error of a map child does not stop the others', (
       tester,
     ) async {
       await pumpMap(
         tester,
         onClick: (_) => calls.add('map'),
-        children: [MapPlugin(onClick: (_) => throw StateError('plugin'))],
+        children: [MapChild(onClick: (_) => throw StateError('mapChild'))],
       );
       await tap(tester, const Offset(100, 100));
       expect(tester.takeException(), isA<StateError>());
       expect(calls, ['map']);
     });
 
-    testWidgets('the platform hears when the callbacks of plugins change', (
-      tester,
-    ) async {
-      await pumpMap(tester);
-      final before = platform.state.callbackUpdates;
-      expect(platform.state.combined.onIdle, isNull);
-      await pumpMap(tester, children: [MapPlugin(onIdle: (_) {})]);
-      expect(platform.state.callbackUpdates, greaterThan(before));
-      expect(platform.state.combined.onIdle, isNotNull);
-      await pumpMap(tester);
-      expect(platform.state.combined.onIdle, isNull);
-    });
+    testWidgets(
+      'the platform hears when the callbacks of map children change',
+      (tester) async {
+        await pumpMap(tester);
+        final before = platform.state.callbackUpdates;
+        expect(platform.state.combined.onIdle, isNull);
+        await pumpMap(tester, children: [MapChild(onIdle: (_) {})]);
+        expect(platform.state.callbackUpdates, greaterThan(before));
+        expect(platform.state.combined.onIdle, isNotNull);
+        await pumpMap(tester);
+        expect(platform.state.combined.onIdle, isNull);
+      },
+    );
   });
 
   group('layers', () {
@@ -411,8 +414,8 @@ void main() {
         tester,
         layers: [app],
         children: [
-          MapPlugin(layers: [first]),
-          MapPlugin(layers: [second]),
+          MapChild(layers: [first]),
+          MapChild(layers: [second]),
         ],
       );
       expect(platform.state.combined.layers, [app, first, second]);
@@ -422,14 +425,14 @@ void main() {
       expect(platform.state.annotationLayerId(second), isNull);
     });
 
-    testWidgets('follow keyed plugins that swap places', (tester) async {
+    testWidgets('follow keyed map children that swap places', (tester) async {
       final first = _PointLayer(list: [_point(10, 0)]);
       final second = _PointLayer(list: [_point(20, 0)]);
-      final a = MapPlugin(key: const ValueKey('a'), layers: [first]);
-      final b = MapPlugin(key: const ValueKey('b'), layers: [second]);
+      final a = MapChild(key: const ValueKey('a'), layers: [first]);
+      final b = MapChild(key: const ValueKey('b'), layers: [second]);
       await pumpMap(tester, children: [a, b]);
       expect(platform.state.combined.layers, [first, second]);
-      // The same widgets, so no plugin changes itself.
+      // The same widgets, so no map child changes itself.
       await pumpMap(tester, children: [b, a]);
       await tester.pump();
       expect(platform.state.combined.layers, [second, first]);
@@ -439,7 +442,7 @@ void main() {
       await pumpMap(
         tester,
         children: [
-          MapPlugin(
+          MapChild(
             layers: [
               _PointLayer(
                 list: [_point(0, 0)],
@@ -455,10 +458,10 @@ void main() {
   });
 
   group('movements', () {
-    testWidgets('a plugin can only turn movements off', (tester) async {
+    testWidgets('a map child can only turn movements off', (tester) async {
       await pumpMap(
         tester,
-        children: [const MapPlugin(movements: MapMovements(pan: false))],
+        children: [const MapChild(movements: MapMovements(pan: false))],
       );
       await drag(tester, const Offset(300, 300), const Offset(100, 0));
       expect(platform.camera.panned, Offset.zero);
@@ -467,13 +470,13 @@ void main() {
       expect(platform.camera.panned.dx, greaterThan(50));
     });
 
-    testWidgets('a plugin can only turn gestures off', (tester) async {
+    testWidgets('a map child can only turn gestures off', (tester) async {
       await pumpMap(
         tester,
         options: const MapOptions(
           gestures: MapGestures.none(doubleTap: TapZoomGesture(zoomLevels: 1)),
         ),
-        children: [const MapPlugin(gestures: MapGestures(doubleTap: null))],
+        children: [const MapChild(gestures: MapGestures(doubleTap: null))],
       );
       await tester.tapAt(const Offset(100, 100));
       await tester.pump(const Duration(milliseconds: 50));
@@ -485,9 +488,9 @@ void main() {
     });
   });
 
-  test('the callback list of a plugin covers every callback', () {
+  test('the callback list of a map child covers every callback', () {
     void onEvent(Object? _) {}
-    final plugin = MapPlugin(
+    final mapChild = MapChild(
       onStyleLoaded: onEvent,
       onClick: onEvent,
       onDoubleClick: onEvent,
@@ -517,8 +520,8 @@ void main() {
       onResize: onEvent,
     );
     // A callback missing in the list wouldn't make the map listen for it.
-    expect(mapPluginCallbacksSet(plugin), everyElement(isTrue));
-    expect(mapPluginCallbacksSet(const MapPlugin()), everyElement(isFalse));
+    expect(mapChildCallbacksSet(mapChild), everyElement(isTrue));
+    expect(mapChildCallbacksSet(const MapChild()), everyElement(isFalse));
   });
 
   group('rebuilds', () {
@@ -584,7 +587,7 @@ void main() {
       expect(styleBuilds, hasLength(1));
     });
 
-    testWidgets('a plugin that rebuilds unchanged leaves the map alone', (
+    testWidgets('a map child that rebuilds unchanged leaves the map alone', (
       tester,
     ) async {
       final key = GlobalKey<_RebuildingState>();
@@ -622,7 +625,7 @@ void main() {
   });
 
   group('combined widget', () {
-    testWidgets('keeps every parameter of the app with a plugin present', (
+    testWidgets('keeps every parameter of the app with a map child present', (
       tester,
     ) async {
       void onEvent(Object? _) {}
@@ -630,7 +633,7 @@ void main() {
       final layers = [
         _PointLayer(list: [_point(0, 0)]),
       ];
-      final children = [const MapPlugin()];
+      final children = [const MapChild()];
       final recognizers = <Factory<OneSequenceGestureRecognizer>>{};
       final app = MapLibreMap(
         options: options,
@@ -682,7 +685,7 @@ void main() {
       expect(combined.layers, layers);
       expect(combined.paused, isTrue);
       expect(combined.children, same(children));
-      // No plugin listens, so every callback is the app's own.
+      // No map child listens, so every callback is the app's own.
       final callbacks = <Object? Function(MapLibreMap)>[
         (m) => m.onMapCreated,
         (m) => m.onStyleLoaded,
@@ -720,7 +723,7 @@ void main() {
   });
 }
 
-/// A plugin whose parameters a test changes.
+/// A map child whose parameters a test changes.
 class _Rebuilding extends StatefulWidget {
   const _Rebuilding({required this.layers, super.key});
 
@@ -742,5 +745,5 @@ class _RebuildingState extends State<_Rebuilding> {
 
   @override
   Widget build(BuildContext context) =>
-      MapPlugin(layers: _layers, onIdle: _onIdle);
+      MapChild(layers: _layers, onIdle: _onIdle);
 }

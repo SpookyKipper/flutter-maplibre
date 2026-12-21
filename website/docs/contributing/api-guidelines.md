@@ -23,7 +23,7 @@ them.
 
 **Widgets are declarative.** `MapLibreMap`, its `MapOptions`, the
 [annotation layers](../annotations/index.md) in `layers`, the
-[plugins](../plugins.md) in `children` and the `on…` callbacks describe what
+[widgets](../children.md) in `children` and the `on…` callbacks describe what
 the map should look like now. Apps change them by rebuilding, and the map
 applies only what changed.
 
@@ -76,6 +76,8 @@ shorthands, and a new form is a new constructor.
 | `QueryGeometry`  | `.point`, `.rect`, `.line`, `.viewport`                     |
 | `GeoJsonData`    | `.featureCollection`, `.feature`, `.geometry`, `.json`, `.text` |
 | `MarkerIcon`     | `.iconData`, `.asset`, `.bytes`, `.provider`, `.named`, `.expression` |
+| `SourceType`     | `.geometry`, `.raster`, `.rasterDem`                        |
+| `TileResponse`   | `.geoJson`, `.mvt`, `.mlt`, `.image`, `.empty`, `.missing`  |
 
 - Adding a subclass to a sealed class is not a breaking change when apps
   create one instance and pass it in (`CameraUpdate`, `QueryGeometry`) or get
@@ -133,17 +135,17 @@ camera animations. An animation completes with a result
 
 ## Events
 
-- One `on…` callback per event on `MapLibreMap` and `MapPlugin`, each with an
+- One `on…` callback per event on `MapLibreMap` and `MapChild`, each with an
   event class of its own, such as `onClick` with `MapEventClick`. Not one
   `onEvent` with a type switch. A new event is a new optional callback.
 - A callback that is null is not subscribed: the map doesn't listen for it.
 - Events with a default action, such as double click zoom or drag pan, have
   `preventDefault()` on the event.
 
-## Plugins and UI widgets
+## Map children and UI widgets
 
 - Build features that sit on the map as widgets for `MapLibreMap.children`.
-  `MapPlugin` gives them the declarative parameters of `MapLibreMap`
+  `MapChild` gives them the declarative parameters of `MapLibreMap`
   (layers, callbacks, movements and gestures), and `MapController.of`,
   `CameraPosition.of`, `MapOptions.of` and `StyleController.of` give them the
   map's state. A widget that moves with the camera reads `CameraPosition.of`.

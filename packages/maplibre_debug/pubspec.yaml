@@ -1,0 +1,29 @@
+name: maplibre_debug
+description: "Draws the collision boxes of labels and the tile boundaries of sources on a maplibre map, with the debug overlay plugins of mln-rs."
+version: 0.1.0
+repository: https://github.com/maplibre/flutter-maplibre
+issue_tracker: https://github.com/maplibre/flutter-maplibre/issues
+homepage: https://maplibre.org/flutter-maplibre
+documentation: https://maplibre.org/flutter-maplibre/docs/plugins/
+# Not released yet: the package builds its plugin from Rust source in every
+# app that uses it.
+publish_to: none
+
+topics: [ map, maplibre, debugging ]
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  code_assets: ^2.1.0
+  flutter: { sdk: flutter }
+  hooks: ^2.2.0
+  maplibre: ^0.4.1
+  native_toolchain_rust: ^1.1.2
+
+dev_dependencies:
+  flutter_test: { sdk: flutter }
+  very_good_analysis: ^10.0.0

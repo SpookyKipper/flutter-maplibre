@@ -1,3 +1,5 @@
+import 'package:maplibre/maplibre.dart';
+import 'package:maplibre_debug/maplibre_debug.dart';
 import 'package:maplibre_example/animated_markers_page.dart';
 import 'package:maplibre_example/animation_page.dart';
 import 'package:maplibre_example/controller_page.dart';
@@ -35,6 +37,7 @@ import 'package:maplibre_example/style_layers_line_page.dart';
 import 'package:maplibre_example/style_layers_raster_page.dart';
 import 'package:maplibre_example/style_layers_symbol_page.dart';
 import 'package:maplibre_example/style_sources_image_page.dart';
+import 'package:maplibre_example/style_sources_type_page.dart';
 import 'package:maplibre_example/style_sources_vector_page.dart';
 import 'package:maplibre_example/styled_map_page.dart';
 import 'package:maplibre_example/terrain_page.dart';
@@ -48,6 +51,8 @@ import 'package:material_ui/material_ui.dart';
 void main() {
   // required if using maplibre is embedded in a WebView (windows, macOS)
   WidgetsFlutterBinding.ensureInitialized();
+  addTileGridSourceType();
+  MapLibreRegistry.addPlugin(const DebugOverlaysPlugin());
   runApp(const MyApp());
 }
 
@@ -107,6 +112,8 @@ class MyApp extends StatelessWidget {
             const StyleSourcesImagePage(),
         StyleSourcesVectorPage.location: (context) =>
             const StyleSourcesVectorPage(),
+        StyleSourcesTypePage.location: (context) =>
+            const StyleSourcesTypePage(),
         StyleLayersLinePage.location: (context) => const StyleLayersLinePage(),
         LayersMixedPage.location: (context) => const LayersMixedPage(),
         LayersCirclePage.location: (context) => const LayersCirclePage(),

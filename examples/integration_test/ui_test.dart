@@ -70,7 +70,7 @@ void runTests() {
           StatefulBuilder(
             // The popup of the docs: a marker that takes pointers, closed by
             // the map's onClick, which comes before the layer's.
-            builder: (context, setState) => MapPlugin(
+            builder: (context, setState) => MapChild(
               onClick: (_) => setState(() => selected = null),
               layers: [
                 CircleLayer(

@@ -59,9 +59,14 @@ abstract class StyleLayer with _JsonProperties {
 
   /// Reads a layer from the JSON of a style layer. The class follows its
   /// `type`. This is the way to a layer with properties that this version of
-  /// the package doesn't know yet; [toJson] writes them back.
-  factory StyleLayer.fromJson(Map<String, Object?> json) =>
-      _layerFromJson(json);
+  /// the package doesn't know yet; [toJson] writes them back. A type that a
+  /// [MapLibrePlugin] adds reads as the class of its
+  /// [MapLibrePlugin.layerTypes].
+  factory StyleLayer.fromJson(Map<String, Object?> json) {
+    final type = json['type'];
+    final factory = type is String ? PlatformRegistry.layerType(type) : null;
+    return factory?.call(json) ?? _layerFromJson(json);
+  }
 
   static const _modeledKeys = {
     'id',
@@ -235,7 +240,8 @@ abstract class StyleLayer with _JsonProperties {
     ..._extras,
     'id': id,
     'type': type,
-    ..._sourceJson,
+    'source': ?_source.$1,
+    'source-layer': ?_source.$2,
     if (_minZoom != 0) 'minzoom': _minZoom,
     if (_maxZoom != 24) 'maxzoom': _maxZoom,
     'filter': ?_filter,
@@ -243,7 +249,11 @@ abstract class StyleLayer with _JsonProperties {
     if (_paint.isNotEmpty) 'paint': {..._paint},
   };
 
-  Map<String, Object?> get _sourceJson => const {};
+  /// The ids of the source and the source layer of this layer. Every layer
+  /// class with a source fills it in, so that [StyleSources.remove],
+  /// [StyleLayers.add] and the annotation layers know which source a layer
+  /// uses.
+  (String?, String?) get _source => (null, null);
 
   bool _isLayout(String name) =>
       name == 'visibility' || _layoutProperties.contains(name);
@@ -431,10 +441,7 @@ abstract class StyleLayerWithSource extends StyleLayer {
   final String? sourceLayerId;
 
   @override
-  Map<String, Object?> get _sourceJson => {
-    'source': sourceId,
-    'source-layer': ?sourceLayerId,
-  };
+  (String?, String?) get _source => (sourceId, sourceLayerId);
 }
 
 /// A layer of a type that this version of the package doesn't know. It has no
@@ -460,13 +467,108 @@ final class UnknownStyleLayer extends StyleLayer {
   final String? sourceLayerId;
 
   @override
-  Map<String, Object?> get _sourceJson => {
-    'source': ?sourceId,
-    'source-layer': ?sourceLayerId,
-  };
+  (String?, String?) get _source => (sourceId, sourceLayerId);
 
   @override
   Set<String> get _layoutProperties => const {};
+}
+
+/// A layer of a type that a [MapLibrePlugin] adds, the base class of the
+/// layer classes of plugin packages.
+///
+/// A subclass names its [type], lists its [layoutProperties], and reads and
+/// writes its properties with [property] and [setProperty]. List its class
+/// in [MapLibrePlugin.layerTypes], so that [StyleController.layers] reads
+/// layers of the type as that class.
+///
+/// ```dart
+/// final class TileBoundariesStyleLayer extends PluginStyleLayer {
+///   TileBoundariesStyleLayer({required super.id, required String sourceId})
+///     : super(sourceId: sourceId);
+///
+///   TileBoundariesStyleLayer.fromJson(super.json) : super.fromJson();
+///
+///   @override
+///   String get type => 'org.maplibre.tile-boundaries';
+///
+///   Expression<Color> get color =>
+///       property('tile-boundaries-color', const Literal(Color(0xFFFF0000)));
+///
+///   set color(Expression<Color>? value) =>
+///       setProperty('tile-boundaries-color', value);
+/// }
+/// ```
+///
+/// {@category Style}
+/// {@subCategory Plugins}
+abstract class PluginStyleLayer extends StyleLayer {
+  /// Creates a layer, on the source [sourceId] if the type takes one, that
+  /// is not on a map yet.
+  PluginStyleLayer({
+    required super.id,
+    this.sourceId,
+    this.sourceLayerId,
+    super.minZoom,
+    super.maxZoom,
+    super.filter,
+    super.visible,
+  });
+
+  /// Reads a layer from the JSON of a style layer.
+  PluginStyleLayer.fromJson(super.json)
+    : sourceId = json['source'] as String?,
+      sourceLayerId = json['source-layer'] as String?,
+      super._fromJson();
+
+  /// The id of the source of this layer, if its type takes one.
+  final String? sourceId;
+
+  /// The layer of a vector tile source, if the type takes one.
+  final String? sourceLayerId;
+
+  /// The names of the properties of the type that belong to the layout of
+  /// the layer. The others are paint properties.
+  @protected
+  Set<String> get layoutProperties => const {};
+
+  @override
+  Set<String> get _layoutProperties => layoutProperties;
+
+  @override
+  (String?, String?) get _source => (sourceId, sourceLayerId);
+
+  /// The value of the property [name], or [fallback] if it is not set.
+  ///
+  /// [T] is one of [num], [String], [bool] and [Color].
+  @protected
+  Expression<T> property<T extends Object>(
+    String name,
+    Expression<T> fallback,
+  ) => _property(name, _decoderOf<T>(), fallback);
+
+  /// Sets the property [name] to [value], or removes it if null, and sends
+  /// the change to the map if the layer is on one.
+  @protected
+  void setProperty(String name, Expression<Object?>? value) =>
+      _setExpression(name, value);
+
+  static LiteralDecoder<T> _decoderOf<T extends Object>() {
+    final Object decoder;
+    if (identical(T, num)) {
+      decoder = decodeNum;
+    } else if (identical(T, String)) {
+      decoder = decodeString;
+    } else if (identical(T, bool)) {
+      decoder = decodeBool;
+    } else if (identical(T, Color)) {
+      decoder = decodeColor;
+    } else {
+      throw ArgumentError(
+        'A plugin layer property is a num, String, bool or Color, not $T',
+      );
+    }
+    return decoder as LiteralDecoder<T>;
+  }
 }
 
 /// The typed access to properties of the style spec that [StyleLayer] and

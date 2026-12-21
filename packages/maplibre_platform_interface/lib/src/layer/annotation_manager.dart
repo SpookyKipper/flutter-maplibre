@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 import 'package:maplibre_platform_interface/src/layer/annotation_placement.dart';
+import 'package:maplibre_platform_interface/src/style/layers/style_layer.dart'
+    show styleLayerSource;
 import 'package:maplibre_platform_interface/src/style/style_owner.dart';
 
 part 'annotation_drag.dart';
@@ -592,7 +594,7 @@ class AnnotationManager implements StyleOwner {
     final current = entry._styleLayer!;
     final next = _createStyleLayer(entry);
     if (current.type == next.type &&
-        _sourceOfLayer(current) == _sourceOfLayer(next)) {
+        styleLayerSource(current) == styleLayerSource(next)) {
       current.updateFrom(next);
       return;
     }
@@ -600,11 +602,6 @@ class AnnotationManager implements StyleOwner {
     unawaited(_style!.layers.remove(entry.id));
     entry._styleLayer = null;
   }
-
-  static (String?, String?) _sourceOfLayer(StyleLayer layer) =>
-      layer is StyleLayerWithSource
-      ? (layer.sourceId, layer.sourceLayerId)
-      : (null, null);
 
   /// The style layer of [entry], with the image of its icon.
   StyleLayer _createStyleLayer(AnnotationEntry entry) {
