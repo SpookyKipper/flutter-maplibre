@@ -9,6 +9,7 @@ import 'package:maplibre_native/src/android/android_target.dart';
 import 'package:maplibre_native/src/darwin/darwin_target.dart';
 import 'package:maplibre_native/src/database.dart';
 import 'package:maplibre_native/src/desktop/desktop_target.dart';
+import 'package:maplibre_native/src/frame_pacer.dart';
 import 'package:maplibre_native/src/frame_target.dart';
 import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native/src/render_recovery.dart';
@@ -169,7 +170,9 @@ final class MapRenderer implements FrameTargetHost {
   /// JSON of `MapCreateOptions.fallbackFontFaces`), then from the system's
   /// fonts if [systemFonts], in the forms of the BCP 47 [textLanguage] where
   /// fonts have them. The map keeps tiles that leave the view in memory if
-  /// [tileCache].
+  /// [tileCache]. Terrain draws skirts between its tiles if [terrainSkirts],
+  /// and the layers over it take at most [terrainDrapeMemoryLimit] bytes of
+  /// GPU memory.
   ///
   /// [setUp] submits the map's first commands, such as its camera and style,
   /// which the map runs once it is created and before it renders its first
@@ -182,6 +185,8 @@ final class MapRenderer implements FrameTargetHost {
     bool systemFonts = true,
     String textLanguage = '',
     bool tileCache = true,
+    bool terrainSkirts = true,
+    int? terrainDrapeMemoryLimit,
     RuntimeEventFlag? eventMask,
     Future<void> Function(MapHandle map)? setUp,
     void Function(RuntimeEvent event)? onEvent,
@@ -217,6 +222,10 @@ final class MapRenderer implements FrameTargetHost {
           systemFontsEnabled: systemFonts,
           textLanguage: textLanguage,
           tileCacheEnabled: tileCache,
+          terrainSkirtLength: terrainSkirts
+              ? TerrainSkirtLength.auto
+              : TerrainSkirtLength.none,
+          terrainDrapeMemoryLimit: terrainDrapeMemoryLimit,
         ),
       );
       // Commands run once the map is created, so they need not wait for it.
@@ -502,15 +511,23 @@ final class MapRenderer implements FrameTargetHost {
   Future<void> setPlacementTransitions({required bool enabled}) =>
       _map.setOptions(MapOptions(enablePlacementTransitions: enabled));
 
+  late final _pacer = FramePacer(demandFrame);
+
+  /// The most frames per second that the map renders, such as the refresh
+  /// rate of the display, see [FramePacer].
+  double? get frameRate => _pacer.frameRate;
+  set frameRate(double? rate) => _pacer.frameRate = rate;
+
   /// Arms a demand that renders the map's next update, and waits for one
-  /// when there is none yet.
+  /// when there is none yet, at most [frameRate] times per second.
   @override
   void demandFrame() {
     if (_disposed ||
         _asleep ||
         (_paused && !_owesCompleteFrame) ||
         _pendingToken != null ||
-        !_target.acceptsFrames) {
+        !_target.acceptsFrames ||
+        !_pacer.ready()) {
       return;
     }
     final token = _nextToken++;
@@ -522,6 +539,7 @@ final class MapRenderer implements FrameTargetHost {
           ? FrameDemandFlag.force
           : _target.demandFlags;
       _map.demandFrame(FrameDemand(flags: flags, token: token));
+      _pacer.sent();
     } on MaplibreException catch (error) {
       // Rendering failed before the demand, which the next drain reports.
       _pendingToken = null;
@@ -553,6 +571,7 @@ final class MapRenderer implements FrameTargetHost {
     if (result == null) return;
     _pendingToken = null;
     if (result.disposition == RenderResult.rendered) {
+      _pacer.rendered();
       final frame = result;
       unawaited(onGpuQueue(() => _present(attachment, frame)));
     } else if (result.disposition == RenderResult.targetNotReady) {
@@ -641,6 +660,7 @@ final class MapRenderer implements FrameTargetHost {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _pacer.dispose();
     // A frame in presentation is released before the target detaches.
     await _gpuQueue;
     if (!_detached) await _detachQuietly(_target, _map);

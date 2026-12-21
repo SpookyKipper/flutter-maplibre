@@ -65,6 +65,42 @@ void runTests() {
       await map.waitForColorAtCenter('blue', 2);
     }, skip: kIsWeb);
 
+    testWidgets('shows the load color until its first frame', (tester) async {
+      const loadColor = Color(0xFF00FF00);
+      final showsLoadColor = find.descendant(
+        of: find.byType(MapLibreMap),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == loadColor,
+        ),
+      );
+      await tester.pumpWidget(
+        MapApp(
+          options: MapOptions(
+            style: MapStyle.json(
+              jsonEncode({
+                'version': 8,
+                'sources': <String, Object>{},
+                'layers': [
+                  {
+                    'id': 'background',
+                    'type': 'background',
+                    'paint': {'background-color': '#ff0000'},
+                  },
+                ],
+              }),
+            ),
+            loadColor: loadColor,
+          ),
+        ),
+      );
+      expect(showsLoadColor, findsOneWidget);
+      final deadline = DateTime.now().add(defaultTimeout);
+      while (showsLoadColor.evaluate().isNotEmpty) {
+        if (DateTime.now().isAfter(deadline)) fail('No frame was shown');
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    });
+
     testWidgets('fills its texture after the pixel ratio changes', (
       tester,
     ) async {

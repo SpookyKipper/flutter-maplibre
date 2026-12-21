@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_native/src/extensions.dart';
@@ -210,15 +211,22 @@ class MapLibreMapStateNative extends MapLibreMapState {
             textLanguage: _textLanguageOf(context),
             assets: DefaultAssetBundle.of(context),
           );
-          return const SizedBox.expand();
+          return switch (options.loadColor) {
+            final color? => ColoredBox(color: color),
+            null => const SizedBox.expand(),
+          };
         }
         if (renderer.extent != extent) {
           renderer.resize(extent);
         }
+        renderer.frameRate = _frameRateOf(context);
+        final loadColor = options.loadColor;
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerDown: (_) => _map?.discarding.cancelCameraTransitions(),
-          child: renderer.buildView(),
+          child: loadColor != null && !_frameShown
+              ? ColoredBox(color: loadColor)
+              : renderer.buildView(),
         );
       },
     );
@@ -235,6 +243,30 @@ class MapLibreMapStateNative extends MapLibreMapState {
       pixelRatio ?? MediaQuery.devicePixelRatioOf(context),
     );
   }
+
+  /// The most frames per second for the renderer: the refresh rate of the
+  /// display, or the lower [MapOptions.maxFrameRate]. On web the renderer
+  /// follows the browser's animation frames, so only the cap applies there.
+  ///
+  /// Read on each build: `View.maybeOf` doesn't rebuild the map when the
+  /// rate changes, such as when a window moves to another display, so a new
+  /// rate applies from the next build.
+  double? _frameRateOf(BuildContext context) {
+    if (kIsWeb) return options.maxFrameRate?.toDouble();
+    final refreshRate = View.maybeOf(context)?.display.refreshRate ?? 0;
+    // Some platforms don't report the rate of their display.
+    final displayRate = refreshRate > 0 && refreshRate.isFinite
+        ? refreshRate
+        : 60.0;
+    return switch (options.maxFrameRate) {
+      final max? when max < displayRate => max.toDouble(),
+      _ => displayRate,
+    };
+  }
+
+  /// Whether the map showed its first frame, after which it shows its
+  /// frames instead of [MapOptions.loadColor].
+  var _frameShown = false;
 
   /// The BCP 47 tag of [MapOptions.textLanguage], or of the app's locale.
   String _textLanguageOf(BuildContext context) {
@@ -264,6 +296,8 @@ class MapLibreMapStateNative extends MapLibreMapState {
         systemFonts: options.systemFonts,
         textLanguage: textLanguage,
         tileCache: options.tiles.cache,
+        terrainSkirts: options.terrainSkirts,
+        terrainDrapeMemoryLimit: options.terrainDrapeMemoryLimit,
         setUp: _setUp,
         onEvent: _onRuntimeEvent,
         onFrameShown: _onFrameShown,
@@ -837,6 +871,10 @@ class MapLibreMapStateNative extends MapLibreMapState {
   /// next, so widgets over the map rebuild in the same frame as the map.
   void _onFrameShown(mln.RenderFrameResult frame) {
     if (_disposed) return;
+    if (!_frameShown) {
+      _frameShown = true;
+      if (options.loadColor != null) setState(() {});
+    }
     _shownView = frame.view;
     final shown = frame.view.camera.toCameraPosition();
     final terrain = style?.terrain;

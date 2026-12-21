@@ -298,4 +298,40 @@ void main() {
     await settled(renderer);
     expect(renderer.attached, isTrue);
   });
+
+  /// The frames that [renderer] shows during a two second animation.
+  Future<int> framesOfAnimation(MapRenderer renderer) async {
+    var frames = 0;
+    renderer
+      ..onFrameShown = ((_) => frames++)
+      ..start();
+    await renderer.map.updateCamera(
+      const CameraUpdate(
+        mode: CameraUpdateMode.ease,
+        camera: CameraOptions(
+          center: LatLng(latitude: 40, longitude: 40),
+          zoom: 5,
+        ),
+        animation: AnimationOptions(durationMs: 2000),
+      ),
+    );
+    await Future<void>.delayed(const Duration(seconds: 2));
+    return frames;
+  }
+
+  test('renders an animation at most at the frame rate', () async {
+    final (renderer, _) = await create();
+    // Without pacing, an offscreen map renders thousands of frames per
+    // second. The pacer allows a little more than 60, against timer jitter.
+    expect(renderer.frameRate, 60);
+    final frames = await framesOfAnimation(renderer);
+    expect(frames, inInclusiveRange(20, 150));
+  });
+
+  test('renders an animation at a lower frame rate', () async {
+    final (renderer, _) = await create();
+    renderer.frameRate = 10;
+    final frames = await framesOfAnimation(renderer);
+    expect(frames, inInclusiveRange(5, 30));
+  });
 }

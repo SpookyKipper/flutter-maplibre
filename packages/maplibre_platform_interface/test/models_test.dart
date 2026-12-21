@@ -376,6 +376,26 @@ void main() {
       expect(const MapOptions().localIdeographs, isTrue);
     });
 
+    test('compares the rendering options', () {
+      const options = MapOptions(
+        maxFrameRate: 30,
+        loadColor: Color(0xFF000000),
+        terrainSkirts: false,
+        terrainDrapeMemoryLimit: 1 << 26,
+      );
+      expect(
+        options,
+        const MapOptions(
+          maxFrameRate: 30,
+          loadColor: Color(0xFF000000),
+          terrainSkirts: false,
+          terrainDrapeMemoryLimit: 1 << 26,
+        ),
+      );
+      expect(options, isNot(const MapOptions()));
+      expect(() => MapOptions(maxFrameRate: 0), throwsAssertionError);
+    });
+
     test('compares the local ideographs', () {
       const glyphs = MapOptions(localIdeographs: false);
       expect(glyphs, const MapOptions(localIdeographs: false));

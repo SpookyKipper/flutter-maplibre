@@ -9,9 +9,9 @@ description: 'Map options, camera updates and animations, gestures, feature quer
 ## Map options
 
 `MapOptions` configures a `MapLibreMap`. Every option except `initCamera`,
-`localIdeographs`, `fallbackFonts`, `systemFonts`, `textLanguage` and
-`tiles.cache` can change at any time,
-for example with `setState()`, and the map follows:
+`localIdeographs`, `fallbackFonts`, `systemFonts`, `textLanguage`,
+`tiles.cache`, `terrainSkirts` and `terrainDrapeMemoryLimit` can change at
+any time, for example with `setState()`, and the map follows:
 
 ```dart
 MapLibreMap(
@@ -47,6 +47,10 @@ MapLibreMap(
 | `movements`             | What the user may change, see [Gestures](#gestures).                            |
 | `gestures`              | Which gestures move the map, see [Gestures](#gestures).                         |
 | `tiles`                 | Which tiles the map loads and keeps, see [Tiles and memory](#tiles-and-memory). |
+| `maxFrameRate`          | The most frames per second the map renders, see [Frame rate](#frame-rate).      |
+| `loadColor`             | The color the map shows until its first frame, such as a dark color in a dark app. |
+| `terrainSkirts`         | Whether 3D terrain hides the cracks between its tiles with skirts. Defaults to `true`; turn it off when translucent layers show them. Only read once. |
+| `terrainDrapeMemoryLimit` | The most GPU memory in bytes for the layers drawn over 3D terrain; past it, far terrain looks blurrier. No limit by default. Only read once. |
 | `localIdeographs` | Draw CJK ideographs, kana and Hangul with local fonts instead of downloading the style's glyphs. Defaults to `true`; `false` draws the style's glyphs. Only read once. |
 | `fallbackFonts` | Font files for the text the style's glyphs can't draw, such as Devanagari or Myanmar, see [Fonts](#fonts). Only read once. |
 | `systemFonts` | Whether the device's fonts draw what the style's glyphs and `fallbackFonts` don't. Defaults to `true`. Only read once. |
@@ -479,6 +483,19 @@ MapLibreMap(
 
 `MapController.isRenderingPaused` and the `onRenderingChanged` callback tell
 whether the map renders.
+
+## Frame rate
+
+A map renders only while something changes, such as the camera or a
+source, and about as many frames as the display shows.
+`MapOptions.maxFrameRate` lowers that, for example for an app that shows a
+map all day and should save battery and heat:
+
+```dart
+MapOptions(maxFrameRate: 30)
+```
+
+Animations and gestures then move in fewer, larger steps.
 
 ## Fonts
 

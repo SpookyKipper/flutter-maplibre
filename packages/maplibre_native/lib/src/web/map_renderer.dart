@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:flutter/widgets.dart';
+import 'package:maplibre_native/src/frame_pacer.dart';
 import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native/src/mln.dart' as mln;
 import 'package:maplibre_native/src/network.dart';
@@ -129,7 +130,9 @@ final class MapRenderer {
 
   /// Creates a renderer of [extent] whose map queues the events of
   /// [eventMask], and keeps tiles that leave the view in memory if
-  /// [tileCache]. [setUp] submits the map's first commands, such as its
+  /// [tileCache]. Terrain draws skirts between its tiles if [terrainSkirts],
+  /// and the layers over it take at most [terrainDrapeMemoryLimit] bytes of
+  /// GPU memory. [setUp] submits the map's first commands, such as its
   /// camera and style, before the map renders its first frame.
   static Future<MapRenderer> create({
     required LogicalExtent extent,
@@ -138,6 +141,8 @@ final class MapRenderer {
     bool systemFonts = true,
     String textLanguage = '',
     bool tileCache = true,
+    bool terrainSkirts = true,
+    int? terrainDrapeMemoryLimit,
     RuntimeEventFlag? eventMask,
     Future<void> Function(MapHandle map)? setUp,
     void Function(RuntimeEvent event)? onEvent,
@@ -174,6 +179,10 @@ final class MapRenderer {
           systemFontsEnabled: systemFonts,
           textLanguage: textLanguage,
           tileCacheEnabled: tileCache,
+          terrainSkirtLength: terrainSkirts
+              ? TerrainSkirtLength.auto
+              : TerrainSkirtLength.none,
+          terrainDrapeMemoryLimit: terrainDrapeMemoryLimit,
         ),
       );
       await Future.wait([map.ready, ?setUp?.call(map)]);
@@ -305,16 +314,36 @@ final class MapRenderer {
   /// on by default.
   var _placementTransitions = true;
 
+  /// Paces the frames to the browser's animation frames, which follow the
+  /// display, as the web engine always reports a refresh rate of 60.
+  late final _pacer = FramePacer(
+    demandFrame,
+    onDisplayFrame: (callback) =>
+        web.window.requestAnimationFrame(((num _) => callback()).toJS),
+  )..frameRate = null;
+
+  /// The most frames per second that the map renders, such as a cap of the
+  /// app, or null for one frame per display refresh, see [FramePacer].
+  double? get frameRate => _pacer.frameRate;
+  set frameRate(double? rate) => _pacer.frameRate = rate;
+
   /// Arms a demand that renders the map's next update, and waits for one
-  /// when there is none yet.
+  /// when there is none yet, at most [frameRate] times per second.
   void demandFrame() {
-    if (_disposed || _detached || _paused || _pendingToken != null) return;
+    if (_disposed ||
+        _detached ||
+        _paused ||
+        _pendingToken != null ||
+        !_pacer.ready()) {
+      return;
+    }
     final token = _nextToken++;
     _pendingToken = token;
     try {
       _map.demandFrame(
         FrameDemand(flags: FrameDemandFlag.waitForUpdate, token: token),
       );
+      _pacer.sent();
     } on MaplibreException catch (error) {
       _pendingToken = null;
       _recover('a frame demand failed: $error');
@@ -330,6 +359,7 @@ final class MapRenderer {
     if (result == null) return;
     _pendingToken = null;
     if (result.disposition == RenderResult.rendered) {
+      _pacer.rendered();
       _recovery.succeeded();
       _completeCaptures();
       _showFrame(result);
@@ -524,6 +554,7 @@ final class MapRenderer {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _pacer.dispose();
     for (final capture in _captures) {
       capture.complete(null);
     }
