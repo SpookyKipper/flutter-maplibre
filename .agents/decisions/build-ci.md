@@ -27,6 +27,8 @@
 - **CI has no build-only jobs for platforms the integration tests run on.**
   Each integration test job builds the example app for its platform. Only
   the web wasm build has its own job, as the tests run the JavaScript build.
+  It lives in `docs.yml` with the minimum and the latest stable SDK, and
+  the stable build is the demo, so previews don't wait for `ci.yml`.
 - **Plugin packages, such as `maplibre_geolocator`, are published from
   their own tag `{package}-v{version}` by `publish-plugin.yml`.** They have
   versions of their own and depend on a released `maplibre`, so they can't
@@ -39,3 +41,15 @@
   `GITHUB_TOKEN` can write to the repository, and CodeQL flags workflows
   without the block. Each scope beyond `contents: read` gets a comment
   saying why.
+- **Pull requests get a preview of the website and demo on Cloudflare Pages
+  (`pr-<N>.flutter-maplibre.pages.dev`), deployed by `preview.yml` with
+  Direct Upload.** `docs.yml` builds both and uploads them as artifacts;
+  `preview.yml` runs from main on `workflow_run`, so forks get previews too.
+  A pull request can change `docs.yml`, so its artifacts are untrusted:
+  `preview.yml` never runs pull request code next to the Cloudflare token of
+  the `cloudflare-pages` environment, deletes `_worker.js` and the routing
+  files so only static files go live, checks that the pull request number
+  from the artifact names a pull request at the built commit, and pins its
+  actions to commits. The Cloudflare Git integration isn't used: it needs
+  the Cloudflare GitHub app on the organization and skips forks. The site
+  itself stays on GitHub Pages.

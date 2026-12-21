@@ -411,23 +411,3 @@ jobs:
           flags: integration-windows
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
-  # The integration tests build the app on every platform; only the wasm
-  # build, which they don't cover, has a job of its own.
-  build-web-wasm:
-    name: "[Web] Build WASM"
-    runs-on: ubuntu-latest
-    defaults: { run: { working-directory: examples } }
-    strategy:
-      fail-fast: false
-      matrix:
-        sdk: [ '3.47.0', '' ]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ matrix.sdk }}
-          cache: true
-      - name: "Get Flutter dependencies"
-        run: dart pub get
-      - name: Build web
-        run: flutter build web --wasm

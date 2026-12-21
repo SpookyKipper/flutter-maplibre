@@ -14,14 +14,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# Main deploys the website and the demo to GitHub Pages. On pull requests,
+# preview.yml deploys both artifacts to Cloudflare Pages.
 jobs:
-  build:
-    name: Build website and demo
+  website:
+    name: Build website
     runs-on: ubuntu-latest
-    env:
-      # Pull requests only validate the website; main also builds the demo
-      # and deploys both to GitHub Pages.
-      DEPLOY: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -30,27 +28,55 @@ jobs:
       - run: pip install zensical pyyaml
       - run: zensical build --clean
       - run: python .github/scripts/llms_txt.py
+      - name: Record the pull request number
+        if: github.event_name == 'pull_request'
+        run: echo "${{ github.event.number }}" > site/.pr-number
+      - uses: actions/upload-artifact@v7
+        with:
+          name: website
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+          if-no-files-found: error
+
+  # The integration tests build the app on every platform; only the wasm
+  # build, which they don't cover, has a job of its own. It runs with the
+  # minimum and the latest stable SDK; the stable build is the demo.
+  demo:
+    name: "[Web] Build WASM"
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: examples } }
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [ '3.47.0', '' ]
+    steps:
+      - uses: actions/checkout@v7
+      # GitHub Pages serves the site under a subpath; a preview serves it from
+      # the root of its own host.
       - uses: actions/configure-pages@v6
-        if: env.DEPLOY == 'true'
+        if: github.event_name != 'pull_request'
         id: pages
       - uses: subosito/flutter-action@v2
-        if: env.DEPLOY == 'true'
-        with: { cache: true }
-      - name: Build demo
-        if: env.DEPLOY == 'true'
-        working-directory: examples
-        run: |
-          dart pub get
-          flutter build web --wasm \
-            --base-href "${{ steps.pages.outputs.base_path }}/demo/" \
-            -o ../site/demo
-      - uses: actions/upload-pages-artifact@v5
-        if: env.DEPLOY == 'true'
         with:
-          path: site
+          flutter-version: ${{ matrix.sdk }}
+          cache: true
+      - run: dart pub get
+      - name: Build web
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: flutter build web --wasm --base-href "$BASE_PATH/demo/"
+      - uses: actions/upload-artifact@v7
+        if: matrix.sdk == ''
+        with:
+          name: demo
+          path: examples/build/web
+          retention-days: 1
+          if-no-files-found: error
+
   deploy:
     name: Deploy to GitHub Pages
-    needs: build
+    needs: [ website, demo ]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -60,5 +86,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: website
+          path: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: demo
+          path: site/demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
       - uses: actions/deploy-pages@v5
         id: deployment

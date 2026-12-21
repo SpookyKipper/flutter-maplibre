@@ -1,0 +1,111 @@
+name: Preview
+
+# Deploys the website and demo that docs.yml built for a pull request to
+# Cloudflare Pages (https://pr-<N>.flutter-maplibre.pages.dev). It runs from
+# the default branch after docs.yml finishes, so pull requests from forks get
+# a preview too. A pull request can change docs.yml, so everything in its
+# artifacts is untrusted: this workflow never checks out or runs code of the
+# pull request, deploys only static files, and checks the pull request number
+# before using it. Actions that see the Cloudflare credentials (the
+# `cloudflare-pages` environment) are pinned to a commit.
+on:
+  workflow_run:
+    workflows: [ Docs ]
+    types: [ completed ]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Pages
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Download the artifacts of the Docs run.
+      actions: read
+      # Post the preview link on the pull request.
+      pull-requests: write
+    environment:
+      name: cloudflare-pages
+      url: ${{ steps.deploy.outputs.pages-deployment-alias-url || steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website
+          path: site
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo
+          path: site/demo
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      # The pull request wrote the number, so it is only trusted after the
+      # pull request it names is checked to have built this commit.
+      - name: Read the pull request number
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          number="$(head -c 16 site/.pr-number | tr -d '[:space:]')"
+          rm site/.pr-number
+          if ! [[ "$number" =~ ^[0-9]+$ ]]; then
+            echo "Invalid pull request number" >&2
+            exit 1
+          fi
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha)"
+          if [[ "$sha" != "$HEAD_SHA" ]]; then
+            echo "Pull request $number is not at $HEAD_SHA" >&2
+            exit 1
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+      # Cloudflare Pages runs `_worker.js` (a file or a folder) of a deployment
+      # as server code and reads routing and headers from the files below. A
+      # pull request may only publish static files, so they are removed. The
+      # Pages Functions folder `functions/` is read from the working directory,
+      # which holds nothing but `site/`.
+      - name: Remove files Cloudflare Pages would run or route by
+        run: |
+          rm -rf site/_worker.js site/_routes.json site/_redirects site/_headers
+          if [[ -e functions ]]; then
+            echo "Unexpected functions folder" >&2
+            exit 1
+          fi
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: "4.176.0"
+          command: >-
+            pages deploy site --project-name=flutter-maplibre
+            --branch=pr-${{ steps.pr.outputs.number }}
+            --commit-hash=${{ github.event.workflow_run.head_sha }}
+      - name: Post the preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+          URL: ${{ steps.deploy.outputs.pages-deployment-alias-url || steps.deploy.outputs.deployment-url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          marker='<!-- cloudflare-pages-preview -->'
+          body="$marker
+          Preview of the website and demo at ${HEAD_SHA:0:7}: $URL (demo: ${URL}/demo/)"
+          echo "Cloudflare Pages preview: $URL" >> "$GITHUB_STEP_SUMMARY"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body"
+          fi
