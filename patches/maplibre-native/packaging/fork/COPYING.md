@@ -26,7 +26,8 @@ git push -u origin patched-202611.0
 ```
 
 `tools/fork-release/release.sh` then builds, publishes and pins the archives on
-a machine with the toolchain, as its README says.
+a machine with the toolchain, as its README says. `HANDOFF.md` is the same
+work as a note to hand to someone else, with the URLs, digests and rules.
 
 ## Why this patch and not the one in `patches/maplibre-native/`
 
