@@ -130,6 +130,22 @@ class _CameraPageState extends State<CameraPage> {
             ),
             OutlinedButton(
               onPressed: () {
+                final region = _controller?.getVisibleRegion();
+                if (region == null) return;
+                String format(Geographic corner) =>
+                    '${corner.lat.toStringAsFixed(2)}, '
+                    '${corner.lon.toStringAsFixed(2)}';
+                setState(
+                  () => _result =
+                      'Visible region: far ${format(region.farLeft)} to '
+                      '${format(region.farRight)}, near '
+                      '${format(region.nearLeft)} to ${format(region.nearRight)}',
+                );
+              },
+              child: const Text('Visible region'),
+            ),
+            OutlinedButton(
+              onPressed: () {
                 final controller = _controller;
                 if (controller == null) return;
                 final lat = controller.getCamera().center.lat;

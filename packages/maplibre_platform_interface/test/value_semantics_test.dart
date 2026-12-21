@@ -89,6 +89,19 @@ void main() {
     });
   });
 
+  group('VisibleRegion', () {
+    VisibleRegion region({Geographic nearRight = lonLat}) => VisibleRegion(
+      farLeft: const Geographic(lon: -1, lat: 1),
+      farRight: const Geographic(lon: 1, lat: 1),
+      nearLeft: const Geographic(lon: -1, lat: -1),
+      nearRight: nearRight,
+    );
+
+    test('is a value', () {
+      _expectValue(region(), region(), [region(nearRight: otherLonLat)]);
+    });
+  });
+
   group('CameraAnimation', () {
     test('an ease is a value of its duration and curve', () {
       _expectValue(

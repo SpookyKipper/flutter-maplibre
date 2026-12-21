@@ -174,9 +174,16 @@
   `FillExtrusionStyleLayer`.
 - `MapSnapshotter.takeSnapshot()` renders a style to a PNG image without a
   map on screen, for thumbnails or PDFs.
+- `MapController.isOccluded()` tells whether the globe hides a coordinate,
+  `getVisibleRegion()` returns the corners of a rotated or tilted view,
+  `toWorldPoints()` and `toLngLatsFromWorldPoints()` convert in the map's
+  projection, and `isFullyLoaded` reads the load state.
 
 ### Bug Fixes
 
+- `MapController.getVisibleBounds` of a map pitched past the horizon ends at
+  the horizon instead of including coordinates behind the camera, and holds
+  all of a globe that the map shows.
 - `maplibre_geolocator` shows no heading for a resting device, where it
   pointed north
   ([#603](https://github.com/maplibre/flutter-maplibre/issues/603)).

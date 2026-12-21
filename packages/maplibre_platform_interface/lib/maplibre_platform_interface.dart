@@ -43,6 +43,7 @@ export 'src/source_feature.dart';
 export 'src/style/style.dart';
 export 'src/style_controller.dart';
 export 'src/utils.dart';
+export 'src/visible_region.dart';
 export 'src/widget/map.dart';
 export 'src/widget/map_child.dart' show MapChild;
 export 'src/widget/map_state.dart';

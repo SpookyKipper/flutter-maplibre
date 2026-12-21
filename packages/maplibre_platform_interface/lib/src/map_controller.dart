@@ -43,6 +43,26 @@ abstract interface class MapController {
   /// pixels.
   List<Geographic> toLngLats(List<Offset> screenLocations);
 
+  /// Whether the far side of the globe hides [lngLat] from the camera, as
+  /// the map shows it. [toScreenLocation] still returns a screen location
+  /// for it, where the map would draw it without the globe in front.
+  ///
+  /// Always false on a flat map. 3D terrain is not taken into account.
+  bool isOccluded(Geographic lngLat);
+
+  /// Convert latitude/longitude coordinates to points in the world square of
+  /// the map's projection: (0, 0) is its top-left corner, (1, 1) its
+  /// bottom-right corner, and y grows down. On a Mercator map, x stays in
+  /// 0 to 1 for longitudes in ±180.
+  ///
+  /// Use it instead of Web Mercator math in Dart, which is wrong for other
+  /// projections, see [StyleController.setProjection].
+  List<Offset> toWorldPoints(List<Geographic> lngLats);
+
+  /// Get the latitude/longitude coordinates for points in the world square
+  /// of the map's projection, see [toWorldPoints].
+  List<Geographic> toLngLatsFromWorldPoints(List<Offset> worldPoints);
+
   /// Moves the camera to [update] without an animation.
   ///
   /// It stops a running [animateCamera].
@@ -78,7 +98,10 @@ abstract interface class MapController {
 
   /// The bounds that the map would show with the camera of [update], without
   /// moving the map; [getVisibleBounds] for the camera that [update] gives,
-  /// also across the antimeridian.
+  /// also across the antimeridian and on a globe.
+  ///
+  /// On a flat map with pitch, the bounds end at the center of the camera
+  /// instead of the far edge of the map.
   Future<GeoBox> visibleBoundsFor(CameraUpdate update);
 
   /// Get the current camera position on the map.
@@ -130,8 +153,26 @@ abstract interface class MapController {
   /// their west, see [GeoBox.spansAntimeridian].
   ///
   /// With a bearing or pitch, the visible part is not an axis-aligned
-  /// rectangle, and the box is larger than it.
+  /// rectangle, and the box is larger than it; [getVisibleRegion] gives its
+  /// corners. The box ends at the horizon of a pitched map and holds all of
+  /// a globe that the map shows.
   GeoBox getVisibleBounds();
+
+  /// The coordinates at the four corners of the map widget, the part behind
+  /// [MapOptions.padding] included. Unlike [getVisibleBounds], they stay
+  /// correct when the map is rotated or pitched.
+  ///
+  /// A corner that shows no map, such as the sky above the horizon of a
+  /// pitched map or the space around a globe, moves to the nearest edge of
+  /// the map: along its side of the widget, else along the top or bottom
+  /// edge, else towards the center. The four corners then don't hold all of
+  /// a globe that the map shows, see [getVisibleBounds].
+  VisibleRegion getVisibleRegion();
+
+  /// Whether the style and every resource of the current view have loaded.
+  /// Unlike [MapLibreMap.onIdle], it doesn't wait for the camera and
+  /// transitions to stop. False before the map is created.
+  bool get isFullyLoaded;
 
   /// The features that the map draws in [geometry], topmost first.
   ///

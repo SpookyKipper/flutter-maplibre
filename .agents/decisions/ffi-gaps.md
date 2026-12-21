@@ -113,3 +113,10 @@
   `FrameTarget.detach` therefore waits, up to two seconds, until the state
   leaves `detaching`, and logs a detach that takes longer. Drop the wait
   once `detachTarget` completes only after the state left `detaching`.
+- `ViewLocationInfo.occluded` covers only the far side of the globe, not
+  3D terrain in front of a location, so `MapController.isOccluded` ignores
+  terrain.
+- `latLngBoundsForCamera` of a pitched flat map ends at the camera center
+  (north = 47.0 at zoom 6, pitch 85, center 47°N) instead of the far edge
+  of the map, so `visibleBoundsFor` is smaller than `getVisibleBounds`
+  there. On a globe, without pitch and across the antimeridian it matches.

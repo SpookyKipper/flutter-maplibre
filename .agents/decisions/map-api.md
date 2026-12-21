@@ -147,8 +147,30 @@
 - **There is no unwrapped `toLngLat` (`latLngsForPixels` with `wrapped` false).** geobase's
   `Geographic` and `GeoBox` wrap every longitude into ±180. Bounds across
   the antimeridian follow `GeoBox.spansAntimeridian` instead: both
-  `getVisibleBounds` (from the unwrapped corners) and `visibleBoundsFor`
+  `getVisibleBounds` (from unwrapped points) and `visibleBoundsFor`
   (`latLngBoundsForCamera`) go through `MlnLatLngBoundsExt.toGeoBox`.
+- **The view queries of `getLocationInfo` and `worldPointsForLatLngs` are
+  synchronous controller members for the frame on screen:** `isOccluded`
+  (the `occluded` field, globe only, false on a flat map) and
+  `toWorldPoints`/`toLngLatsFromWorldPoints` (world square as an `Offset`,
+  wrapped back like `toLngLats`). `isFullyLoaded` is the `fullyLoaded` of
+  the latest map snapshot, not of the frame on screen. `getVisibleRegion`
+  returns the wrapped corners as `VisibleRegion` with the far/near names of
+  the Android SDK; it has no polygon ring, since wrapped longitudes break a
+  ring across the antimeridian.
+- **`getVisibleRegion` and `getVisibleBounds` share `_visibleArea`, which
+  moves pixels that show no map to the edge of the map,** since mln-rs
+  converts a pixel above the horizon or beside a globe to a coordinate it
+  doesn't draw there. A pixel shows the map if pixel → coordinate → pixel
+  round-trips within 1 px, checked for all pixels of a step in one batch.
+  The fast path, all four corners on the map, takes two conversion calls.
+  Otherwise a corner bisects along its side, else the top or bottom edge
+  (a roll can put a whole side in the sky), else towards the center, and
+  `getVisibleBounds` also bisects rays from the center to 32 points around
+  the border, so that it reaches the far limb of a pitched globe, which the
+  corners miss. `getVisibleBounds` is the box of the unwrapped points.
+  `visibleBoundsFor` (`latLngBoundsForCamera`) differs on a pitched flat map,
+  see `ffi-gaps.md`.
 - **`isCameraMoving` is the state between `onCameraMoveStart` and
   `onCameraMoveEnd`, not the map snapshot's flags,** so both always agree.
 - **The camera events carry `movements`, the union of the

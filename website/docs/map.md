@@ -271,12 +271,18 @@ Widgets in `MapLibreMap.children` can read the camera with
 `CameraPosition.of(context)` and rebuild when it changes.
 
 The controller also converts between coordinates and screen positions with
-`toScreenLocation`, `toLngLat` and their list variants, returns the
-visible area with `getVisibleBounds()`, the
-area that a camera would show without moving the map with
-`visibleBoundsFor()`, the scale with
-`getMetersPerPixelAtLatitude()` and the height of the
-[3D terrain](styles.md#3d-terrain) with `getTerrainElevation()`.
+`toScreenLocation`, `toLngLat` and their list variants, and between
+coordinates and points in the world square of the map's projection with
+`toWorldPoints` and `toLngLatsFromWorldPoints`. `isOccluded()` tells
+whether the far side of the globe hides a coordinate, for example to hide a
+widget that you place yourself. The controller returns the visible area
+with `getVisibleBounds()`, a box around it, and `getVisibleRegion()`, the
+coordinates at the four corners of the map, which follow a rotated or tilted
+map. `visibleBoundsFor()` returns the area that a camera would show without
+moving the map, `getMetersPerPixelAtLatitude()` the scale and
+`getTerrainElevation()` the height of the [3D terrain](styles.md#3d-terrain).
+`isFullyLoaded` tells whether the style and every tile of the view have
+loaded, without waiting for `onIdle`.
 
 ## Gestures
 
