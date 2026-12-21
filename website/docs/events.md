@@ -9,6 +9,8 @@ description: 'React to taps, drags, camera changes and style loads with the onâ€
 callback per event. Set only the callbacks you need: the map doesn't track
 events that nothing listens to.
 
+<iframe class="ml-demo" src="../../demo/#/map/events?embedded=true" title="The events example of the demo" loading="lazy" allow="fullscreen"></iframe>
+
 ## Basic Usage
 
 ```dart hl_lines="5-9"

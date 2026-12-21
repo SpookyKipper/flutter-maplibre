@@ -23,6 +23,7 @@ Read the file for the area you change before you change it.
 | User location                                                       | `.agents/decisions/user-location.md`                                                                   |
 | Gestures (raw pointers to the mln-rs recognizer, `MapGestureDetector`) | `.agents/decisions/gestures.md`                                                                        |
 | Unit and integration tests                                          | `.agents/decisions/tests.md`                                                                           |
+| The example app: catalog, routes, layout, showcases, kiosk          | `.agents/decisions/examples.md`                                                                        |
 | Build, code generation, CI, the docs site                           | `.agents/decisions/build-ci.md`                                                                        |
 | What `maplibre_native_ffi` lacks, and the workarounds               | `.agents/decisions/ffi-gaps.md`                                                                        |
 
@@ -94,6 +95,12 @@ together, with diagrams.
 - `examples/`: the example app, which runs the integration tests on every
   platform. `integration_test/all_test.dart` runs them in one launch;
   `integration_test/shared/test_map.dart` has the `TestMap` helpers.
+  - `lib/app/`: the shell, the side menu, `ExampleScaffold` with its info
+    panel, the theme, the router and `examples.dart`, the catalog of pages;
+    `kiosk/` has the kiosk route and its `ScenePlayer`.
+  - `lib/example/<category>/`: the pages, one file each.
+  - `lib/shared/`: keyless styles and data, shared expressions, the
+    panel's option widgets and the `Showcase` scenes.
 - `website/`, `mkdocs.yml`: the docs site, built by
   `.github/workflows/docs.yml`, which also deploys it with the web demo
   from main. Links from the site to the demo are relative (`demo/`,

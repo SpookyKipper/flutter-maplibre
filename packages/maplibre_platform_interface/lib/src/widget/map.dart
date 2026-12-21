@@ -7,6 +7,8 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
 /// The [MapLibreMap] widget that can be inserted into the flutter widget tree.
 ///
+/// ![A globe with an atmosphere](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/showcase-globe.jpg)
+///
 /// {@category Basic}
 @immutable
 class MapLibreMap extends StatefulWidget {

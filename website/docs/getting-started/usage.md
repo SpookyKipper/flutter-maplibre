@@ -30,6 +30,15 @@ class MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: MapLibreMap(
+        options: MapOptions(
+          style: MapStyle.url(
+            'https://tiles.versatiles.org/assets/styles/colorful/style.json',
+          ),
+          initCamera: .position(
+            center: Geographic(lon: 9.17, lat: 47.68),
+            zoom: 7,
+          ),
+        ),
         onMapCreated: (controller) {
           // Store the map controller for later use. You can use it to control 
           // the map programmatically.

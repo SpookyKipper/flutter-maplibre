@@ -100,6 +100,7 @@ void main(List<String> arguments) {
   }
 
   _ensureDocumentationVersion(version);
+  _ensureScreenshotLinks();
 
   final releaseNotesPackage = _selectReleaseNotesPackage(packages);
   final releaseNotes = _buildReleaseNotes(
@@ -177,6 +178,46 @@ void _ensureDocumentationVersion(Version version) {
   if (!upgradeFile.existsSync()) {
     _fail('Missing file: ${upgradeFile.path}');
   }
+}
+
+/// Checks that the raw links to images of the repository, in the READMEs, the
+/// docs and the dartdoc, name one commit, and that each file exists there.
+/// Pinned links keep the published docs independent of later changes.
+void _ensureScreenshotLinks() {
+  final files = Process.runSync('git', ['ls-files', '*.md', '*.dart']);
+  _ensure(files.exitCode == 0, 'git ls-files failed: ${files.stderr}');
+  final link = RegExp(
+    r'''raw\.githubusercontent\.com/maplibre/flutter-maplibre/([^/'\s]+)/'''
+    r'''([^)\s"'`]+)''',
+  );
+  final commits = <String, String>{};
+  for (final path in (files.stdout as String).trim().split('\n')) {
+    final file = File(path);
+    if (path.isEmpty || !file.existsSync()) continue;
+    for (final match in link.allMatches(file.readAsStringSync())) {
+      final commit = match[1]!;
+      final target = match[2]!;
+      commits.putIfAbsent(commit, () => path);
+      _ensure(
+        RegExp(r'^[0-9a-f]{40}$').hasMatch(commit),
+        '$path links $target on "$commit", not on a full commit hash',
+      );
+      final exists = Process.runSync('git', [
+        'cat-file',
+        '-e',
+        '$commit:$target',
+      ]);
+      _ensure(
+        exists.exitCode == 0,
+        '$path links $target, which is not in commit $commit',
+      );
+    }
+  }
+  _ensure(
+    commits.length <= 1,
+    'Raw links name more than one commit: '
+    '${commits.entries.map((e) => '${e.key} in ${e.value}').join(', ')}',
+  );
 }
 
 String _buildReleaseNotes(File changelog, Version version) {

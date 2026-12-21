@@ -20,10 +20,7 @@ choose.
 
 <p align="center">
   <a href="https://maplibre.org/flutter-maplibre/demo">
-    <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/07cb9504aa76482b3707d0e18f4d86d37f7e2ad6/website/assets/images/showcase-map.jpg" alt="A styled map" width="49%" />
-  </a>
-  <a href="https://maplibre.org/flutter-maplibre/demo">
-    <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/07cb9504aa76482b3707d0e18f4d86d37f7e2ad6/website/assets/images/showcase-tilt.jpg" alt="A tilted and rotated map" width="49%" />
+    <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/social-preview.jpg" alt="A globe in front of the stars, mountains on 3D terrain and 3D buildings in London" width="100%" />
   </a>
 </p>
 
@@ -60,7 +57,9 @@ import 'package:maplibre/maplibre.dart';
 
 MapLibreMap(
   options: MapOptions(
-    style: MapStyle.url('https://demotiles.maplibre.org/style.json'),
+    style: MapStyle.url(
+      'https://tiles.versatiles.org/assets/styles/colorful/style.json',
+    ),
     initCamera: .position(center: Geographic(lon: 9.17, lat: 47.68), zoom: 7),
   ),
   layers: [
@@ -79,78 +78,74 @@ for the steps each platform needs.
 
 ## Platforms
 
-| Platform | Package           | Rendering                              |
-|----------|-------------------|----------------------------------------|
-| Android  | `maplibre_native` | OpenGL ES 3.0                          |
-| iOS      | `maplibre_native` | Metal                                  |
-| macOS    | `maplibre_native` | Metal                                  |
-| Windows  | `maplibre_native` | Vulkan, shared with Flutter via D3D11  |
-| Linux    | `maplibre_native` | Vulkan, shared with Flutter via OpenGL |
-| Web      | `maplibre_native` | WebGL 2 (mln-rs in WebAssembly)        |
+- **Android**: OpenGL ES 3.0
+- **iOS** and **macOS**: Metal
+- **Windows**: Vulkan, shared with Flutter via D3D11
+- **Linux**: Vulkan, shared with Flutter via OpenGL
+- **Web**: WebGL 2, mln-rs in WebAssembly
 
-`maplibre_native` renders with [mln-rs](https://github.com/maplibre/mln-rs)
-through the [maplibre-native-ffi C API](https://github.com/maplibre/maplibre-native-ffi)
-through the [maplibre_native_ffi](https://pub.dev/packages/maplibre_native_ffi)
-binding, and on web the same engine built for WebAssembly, through the
-browser build of maplibre-native-ffi. You only add `maplibre` to your
-app.
-
-## 👀 Preview Images
+## 👀 Preview
 
 <table>
   <tbody>
     <tr>
-      <td style="text-align: center;">
-        <strong>Globe View</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/2244278ecb87117286a8c3fbad89717bc1231a1d/globe%20view.jpg" alt="Tilted and rotated map" />
+      <td align="center" width="50%">
+        <strong>Globe with satellite imagery</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/showcase/globe"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/showcase-globe.jpg" alt="Satellite imagery on a globe in front of the stars" /></a>
       </td>
-      <td style="text-align: center;">
-        <strong>Custom Styling</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/d8e2c7daf15221f716a2ebbd63e57a317cb089ab/docs/static/img/showcase-map.jpg" alt="Custom styled map" />
-      </td>
-      <td style="text-align: center;">
-        <strong>Pitch and Rotate</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/2244278ecb87117286a8c3fbad89717bc1231a1d/tilt%20map.jpg" alt="Tilted and rotated map" />
+      <td align="center" width="50%">
+        <strong>3D buildings</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/showcase/3d-city"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/showcase-london.jpg" alt="Tower Bridge and the Shard in London as 3D buildings" /></a>
       </td>
     </tr>
     <tr>
-      <td style="text-align: center;">
-        <strong>Raster Tiles</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/raster_layer.jpg" alt="Fill Layer" />
+      <td align="center" width="50%">
+        <strong>Widgets on the globe</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/showcase/flights"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/showcase-flights.jpg" alt="Planes as Flutter widgets flying around a globe" /></a>
       </td>
-      <td style="text-align: center;">
-        <strong>3D Building Outlines</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/fill_extrusion_layer.jpg" alt="Fill Extrusion Layer" />
+      <td align="center" width="50%">
+        <strong>Mountains with widgets</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/showcase/summits"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/showcase-tilt.jpg" alt="Peaks labeled by Flutter widgets on 3D terrain" /></a>
       </td>
-      <td style="text-align: center;">
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <strong>Fill extrusions</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/fill-extrusion"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/fill_extrusion_layer.jpg" alt="Fill extrusions" /></a>
+      </td>
+      <td align="center" width="50%">
+        <strong>Satellite imagery</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/raster"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/raster_layer.jpg" alt="Satellite imagery" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
+        <strong>Hillshade</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/hillshade"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/hillshade_layer.jpg" alt="Hillshade" /></a>
+      </td>
+      <td align="center" width="50%">
+        <strong>Color relief</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/color-relief"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/color_relief_layer.jpg" alt="Color relief" /></a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="50%">
         <strong>Heatmaps</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/heatmap_layer.jpg" alt="Fill Layer" />
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/heatmap"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/heatmap_layer.jpg" alt="Heatmaps" /></a>
+      </td>
+      <td align="center" width="50%">
+        <strong>Lines from vector tiles</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/line"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/line_layer.jpg" alt="Lines from vector tiles" /></a>
       </td>
     </tr>
     <tr>
-      <td style="text-align: center;">
-        <strong>Polygons</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/fill_layer.jpg" alt="Fill Layer" />
+      <td align="center" width="50%">
+        <strong>Annotations</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/annotations/layers"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/annotations/annotations.jpg" alt="Annotations" /></a>
       </td>
-      <td style="text-align: center;">
-        <strong>Elevation</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/hillshade_layer.jpg" alt="Fill Extrusion Layer" />
-      </td>
-      <td style="text-align: center;">
-        <strong>Lines</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/line_layer.jpg" alt="Fill Layer" />
-      </td>
-    </tr>
-    <tr>
-      <td style="text-align: center;">
-        <strong>Circles</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/fe660b8d1c055d32e74cbc2ee0809281331a130b/docs/static/img/layers/circle_layer.jpg" alt="Circle Layer" />
-      </td>
-      <td style="text-align: center;">
-        <strong>Markers</strong>
-        <img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/427311f8f4577c215bf73caf46e3769629e74e3b/docs/static/img/layers/symbol_layer.jpg" alt="Symbol Layer" />
-      </td>
-      <td style="text-align: center;">
+      <td align="center" width="50%">
+        <strong>Symbols</strong>
+        <a href="https://maplibre.org/flutter-maplibre/demo/#/style/layers/symbol"><img src="https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/symbol_layer.jpg" alt="Symbols" /></a>
       </td>
     </tr>
   </tbody>
@@ -160,13 +155,14 @@ app.
 
 There are two Flutter packages for MapLibre. They take different approaches:
 
-|                 | `maplibre` (this package)                                   | `maplibre_gl`                                                   |
-|-----------------|-------------------------------------------------------------|-----------------------------------------------------------------|
-| Principle       | What can be done in Dart is done in Dart                    | What the MapLibre SDKs can do is done by the SDKs               |
-| Platforms       | Android, iOS, macOS, Windows, Linux, web                    | Android, iOS, web                                               |
-| Interop         | FFI, JS interop on web                                      | Platform channels, JS interop on web                            |
-| Map in Flutter  | `Texture`, HTML element on web                              | Platform view, HTML element on web                              |
-| API             | Declarative annotations and an imperative controller, synchronous where possible | Imperative controller, asynchronous                             |
+|                 | `maplibre` (this package)                                                         | `maplibre_gl`                                                                    |
+|-----------------|-----------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| Principle       | A modern Dart API, made to fit into Flutter                                       | An API modeled on the MapLibre Android and iOS SDKs, with an annotation manager  |
+| Core            | [mln-rs](https://github.com/maplibre/mln-rs), with a Rust core, on every platform | MapLibre Native Android and iOS (C++), MapLibre GL JS on web                     |
+| Platforms       | Android, iOS, macOS, Windows, Linux, web                                          | Android, iOS, web                                                                |
+| Interop         | FFI, JS interop on web                                                            | Platform channels, JS interop on web                                             |
+| Map in Flutter  | `Texture`, HTML element on web                                                    | Platform view, HTML element on web                                               |
+| API             | Declarative annotations and an imperative controller, synchronous where possible | Imperative controller, asynchronous                                              |
 
 The
 [comparison](https://maplibre.org/flutter-maplibre/compare/) covers other map
@@ -191,8 +187,6 @@ development:
   or [post your idea as discussion](https://github.com/maplibre/flutter-maplibre/discussions/categories/ideas).
 - 💬 Use the [invite link](https://slack.openstreetmap.us) to chat with us on Slack in the `#flutter-maplibre` channel.
 - 📖 Enhance the package documentation.
-- 💝 Sponsor MapLibre on [GitHub Sponsors](https://github.com/sponsors/maplibre)
-  or [Open Collective](https://opencollective.com/maplibre).
 
 ## 😎 A huge thanks to all contributors!
 

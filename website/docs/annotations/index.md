@@ -11,6 +11,8 @@ in the `MapLibreMap.layers` list and change them like any other widget
 parameter, with `setState()` or the state management of your choice. The map
 adds, updates and removes only what changed.
 
+<iframe class="ml-demo" src="../../demo/#/annotations/layers?embedded=true" title="The annotation layers example of the demo" loading="lazy" allow="fullscreen"></iframe>
+
 | Layer                         | Geometry       | Built on                                                       |
 |-------------------------------|----------------|----------------------------------------------------------------|
 | [`CircleLayer`](#circles)     | `Point`        | [`CircleStyleLayer`](../style-layers/index.md#circle)          |
@@ -24,7 +26,7 @@ frequently changing data, add a [source](../sources/index.md) and a
 
 ## Circles
 
-<a href="../../demo/#/layers/circle">
+<a href="../../demo/#/annotations/layers?type=circle">
 <img src="../../assets/images/annotations/annotations-circles.jpg" alt="Circles" />
 </a>
 
@@ -52,11 +54,11 @@ Widget build(BuildContext context) {
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_circle_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/annotations/annotation_layers_page.dart).
 
 ## Markers
 
-<a href="../../demo/#/layers/marker">
+<a href="../../demo/#/annotations/layers?type=marker">
 <img src="../../assets/images/annotations/annotations-markers.jpg" alt="Markers" />
 </a>
 
@@ -108,11 +110,11 @@ that `.named()` and `.expression()` refer to come from the style, so add an
 image of your own again with `addImage` after another style loads.
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_marker_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/annotations/annotation_layers_page.dart).
 
 ## Polygons
 
-<a href="../../demo/#/layers/polygon">
+<a href="../../demo/#/annotations/layers?type=polygon">
 <img src="../../assets/images/annotations/annotations-polygon.jpg" alt="Polygons" />
 </a>
 
@@ -146,11 +148,11 @@ Widget build(BuildContext context) {
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_polygon_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/annotations/annotation_layers_page.dart).
 
 ## Polylines
 
-<a href="../../demo/#/layers/polyline">
+<a href="../../demo/#/annotations/layers?type=polyline">
 <img src="../../assets/images/annotations/annotations-polyline.jpg" alt="Polylines" />
 </a>
 
@@ -181,7 +183,7 @@ Widget build(BuildContext context) {
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_polyline_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/annotations/annotation_layers_page.dart).
 
 ## Clusters
 
@@ -231,7 +233,7 @@ and draws the clusters with two more style layers on top of the layer (see
 [Ids](#ids)). Markers in a [`WidgetLayer`](widgets.md#clusters) cluster as well.
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/layers_cluster_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/annotations/clusters_page.dart).
 
 ## Ids
 

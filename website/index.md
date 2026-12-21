@@ -29,8 +29,8 @@ server. `maplibre` needs no API key of its own and has no vendor lock-in.
 </div>
 
 </div>
-<div class="ml-hero__image" markdown>
-[![A styled map](assets/images/showcase-map.jpg)](demo/)
+<div class="ml-hero__image">
+<iframe src="demo/#/kiosk?embedded=true" title="A tour through the showcases of the live demo" loading="lazy" allow="fullscreen"></iframe>
 </div>
 </div>
 
@@ -104,7 +104,9 @@ import 'package:maplibre/maplibre.dart';
 
 MapLibreMap(
   options: MapOptions(
-    style: MapStyle.url('https://demotiles.maplibre.org/style.json'),
+    style: MapStyle.url(
+      'https://tiles.versatiles.org/assets/styles/colorful/style.json',
+    ),
     initCamera: .position(
       center: Geographic(lon: 9.17, lat: 47.68),
       zoom: 7,
@@ -139,33 +141,25 @@ Every example runs in the <a href="demo/">live demo</a>, and its code is in the
 </p>
 
 <div class="ml-gallery">
-  <a href="demo/#/style-layers/fill-extrusion"><img src="assets/images/layers/fill_extrusion_layer.jpg" alt="" loading="lazy"><span>3D buildings</span></a>
-  <a href="demo/#/style-layers/heatmap"><img src="assets/images/layers/heatmap_layer.jpg" alt="" loading="lazy"><span>Heatmaps</span></a>
-  <a href="demo/#/style-layers/hillshade"><img src="assets/images/layers/hillshade_layer.jpg" alt="" loading="lazy"><span>Hillshading</span></a>
-  <a href="demo/#/style-layers/raster"><img src="assets/images/layers/raster_layer.jpg" alt="" loading="lazy"><span>Raster tiles</span></a>
-  <a href="demo/#/layers/marker"><img src="assets/images/annotations/annotations-markers.jpg" alt="" loading="lazy"><span>Markers</span></a>
-  <a href="demo/#/layers/polygon"><img src="assets/images/annotations/annotations-polygon.jpg" alt="" loading="lazy"><span>Polygons</span></a>
-  <a href="demo/#/layers/polyline"><img src="assets/images/annotations/annotations-polyline.jpg" alt="" loading="lazy"><span>Polylines</span></a>
-  <a href="demo/#/style-layers/circle"><img src="assets/images/layers/circle_layer.jpg" alt="" loading="lazy"><span>Circles</span></a>
+  <a href="demo/#/showcase/flights"><img src="assets/images/showcase-flights.jpg" alt="" loading="lazy"><span>Widgets on the globe</span></a>
+  <a href="demo/#/showcase/3d-city"><img src="assets/images/showcase-london.jpg" alt="" loading="lazy"><span>3D buildings</span></a>
+  <a href="demo/#/showcase/summits"><img src="assets/images/showcase-tilt.jpg" alt="" loading="lazy"><span>Mountains with widgets</span></a>
+  <a href="demo/#/style/layers/heatmap"><img src="assets/images/layers/heatmap_layer.jpg" alt="" loading="lazy"><span>Heatmaps</span></a>
+  <a href="demo/#/style/layers/hillshade"><img src="assets/images/layers/hillshade_layer.jpg" alt="" loading="lazy"><span>Hillshading</span></a>
+  <a href="demo/#/style/layers/raster"><img src="assets/images/layers/raster_layer.jpg" alt="" loading="lazy"><span>Satellite imagery</span></a>
+  <a href="demo/#/style/layers/color-relief"><img src="assets/images/layers/color_relief_layer.jpg" alt="" loading="lazy"><span>Color relief</span></a>
+  <a href="demo/#/annotations/layers"><img src="assets/images/annotations/annotations.jpg" alt="" loading="lazy"><span>Annotations</span></a>
 </div>
 
 ## Platforms { .ml-section-title }
 
-<div class="ml-platforms" markdown>
+- **Android**: OpenGL ES 3.0
+- **iOS** and **macOS**: Metal
+- **Windows**: Vulkan, shared with Flutter via D3D11
+- **Linux**: Vulkan, shared with Flutter via OpenGL
+- **Web**: WebGL 2, mln-rs in WebAssembly
 
-| Platform | Package           | Rendering                              |
-|----------|-------------------|----------------------------------------|
-| Android  | `maplibre_native` | OpenGL ES 3.0 (default) or Vulkan      |
-| iOS      | `maplibre_native` | Metal                                  |
-| macOS    | `maplibre_native` | Metal                                  |
-| Windows  | `maplibre_native` | Vulkan, shared with Flutter via D3D11  |
-| Linux    | `maplibre_native` | Vulkan, shared with Flutter via OpenGL |
-| Web      | `maplibre_native` | WebGL 2 (mln-rs in WebAssembly)        |
-
-</div>
-
-You only add `maplibre` to your app; it picks the implementation for each
-platform. See [Features](features/index.md) for what each platform supports.
+See [Features](features/index.md) for what each platform supports.
 
 ## Contributing { .ml-section-title }
 
@@ -179,8 +173,6 @@ Contributions of any kind are welcome:
   or [request features](https://github.com/maplibre/flutter-maplibre/issues/new?labels=feature&template=2-feature.yml).
 - Chat with us in `#flutter-maplibre` on the [OpenStreetMap US Slack](https://slack.openstreetmap.us).
 - Improve the code or the docs, see [Local development](docs/contributing/development.md).
-- Sponsor MapLibre on [GitHub Sponsors](https://github.com/sponsors/maplibre)
-  or [Open Collective](https://opencollective.com/maplibre).
 
 [![List of contributors](https://contrib.rocks/image?repo=maplibre/flutter-maplibre)](https://github.com/maplibre/flutter-maplibre/graphs/contributors)
 

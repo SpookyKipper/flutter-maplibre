@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  file_saver
   geolocator_windows
   maplibre_native
   url_launcher_windows

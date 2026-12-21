@@ -13,6 +13,8 @@ of them. See
 the [MapLibre Style Specification](https://maplibre.org/maplibre-style-spec/layers)
 for all available properties for the different layers.
 
+<iframe class="ml-demo" src="../../../demo/#/style/layers/line?embedded=true" title="The line layer example of the demo" loading="lazy" allow="fullscreen"></iframe>
+
 Every property is an optional parameter and a getter and setter of its layer
 class, without the prefix of the layer type, so `line-width` is
 `LineStyleLayer.width`. It takes an [Expression](expressions.md) for zoom level

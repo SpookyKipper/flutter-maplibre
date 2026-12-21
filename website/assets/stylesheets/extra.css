@@ -26,10 +26,18 @@
   margin: 0 0.5rem 0.6rem 0;
 }
 
-.ml-hero__image img {
+.ml-hero__image img,
+.ml-hero__image iframe {
   width: 100%;
   border-radius: 0.6rem;
   box-shadow: var(--md-shadow-z3);
+}
+
+.ml-hero__image iframe {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border: 0;
+  background: #111725;
 }
 
 .ml-badges {
@@ -123,12 +131,13 @@
   }
 }
 
-.ml-platforms .md-typeset__table {
+/* A page of the live demo, embedded in a docs page. */
+iframe.ml-demo {
   display: block;
   width: 100%;
-}
-
-.ml-platforms table:not([class]) {
-  display: table;
-  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 34rem;
+  margin: 1em 0;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.5rem;
 }

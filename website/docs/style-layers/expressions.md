@@ -14,6 +14,8 @@ by the map from the feature, the zoom level and more. See the
 [expressions of the style spec](https://maplibre.org/maplibre-style-spec/expressions/)
 for what each one does.
 
+<iframe class="ml-demo" src="../../../demo/#/style/expressions?embedded=true" title="The expressions example of the demo" loading="lazy" allow="fullscreen"></iframe>
+
 ```dart
 final layer = CircleStyleLayer(
   id: 'quakes',

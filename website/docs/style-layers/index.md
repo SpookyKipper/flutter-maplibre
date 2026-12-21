@@ -53,7 +53,7 @@ See [Paint & Layout](paint-and-layout.md) for the properties,
 
 ## Circle
 
-[![Circle Style Layer](../../assets/images/layers/circle_layer.jpg)](../../demo/#/style-layers/circle)
+[![Circle Style Layer](../../assets/images/layers/circle_layer.jpg)](../../demo/#/style/layers/circle)
 
 A `CircleStyleLayer` draws a circle for each point. Use it for point data such
 as measurements or events.
@@ -70,11 +70,11 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_circle_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/circle_layer_page.dart).
 
 ## Fill
 
-[![Fill Style Layer](../../assets/images/layers/fill_layer.jpg)](../../demo/#/style-layers/fill)
+[![Fill Style Layer](../../assets/images/layers/fill_layer.jpg)](../../demo/#/style/layers/fill)
 
 A `FillStyleLayer` fills polygons, optionally with an outline.
 
@@ -93,11 +93,11 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_fill_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/fill_layer_page.dart).
 
 ## Fill Extrusion
 
-[![Fill Extrusion Style Layer](../../assets/images/layers/fill_extrusion_layer.jpg)](../../demo/#/style-layers/fill-extrusion)
+[![Fill Extrusion Style Layer](../../assets/images/layers/fill_extrusion_layer.jpg)](../../demo/#/style/layers/fill-extrusion)
 
 A `FillExtrusionStyleLayer` extrudes polygons to 3D shapes, such as buildings.
 Tilt the map to see their height.
@@ -122,11 +122,11 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_fill_extrusion_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/fill_extrusion_layer_page.dart).
 
 ## Heatmap
 
-[![Heatmap Style Layer](../../assets/images/layers/heatmap_layer.jpg)](../../demo/#/style-layers/heatmap)
+[![Heatmap Style Layer](../../assets/images/layers/heatmap_layer.jpg)](../../demo/#/style/layers/heatmap)
 
 A `HeatmapStyleLayer` shows the density of points as a color gradient.
 
@@ -137,11 +137,11 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_heatmap_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/heatmap_layer_page.dart).
 
 ## Hillshade
 
-[![Hillshade Style Layer](../../assets/images/layers/hillshade_layer.jpg)](../../demo/#/style-layers/hillshade)
+[![Hillshade Style Layer](../../assets/images/layers/hillshade_layer.jpg)](../../demo/#/style/layers/hillshade)
 
 A `HillshadeStyleLayer` shades terrain from the elevation tiles of a
 [`RasterDemSource`](../sources/tiles.md#raster-dem-tiles).
@@ -163,14 +163,37 @@ await style.layers.add(
 );
 ```
 
-`ColorReliefStyleLayer` colors the same tiles by elevation.
+See the
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/hillshade_layer_page.dart).
+
+## Color Relief
+
+[![Color Relief Style Layer](../../assets/images/layers/color_relief_layer.jpg)](../../demo/#/style/layers/color-relief)
+
+A `ColorReliefStyleLayer` colors the same elevation tiles by height, with an
+expression of `elevation()`.
+
+```dart
+await style.layers.add(
+  ColorReliefStyleLayer(
+    id: 'relief',
+    sourceId: 'terrain',
+    color: .interpolate(const .linear(), .elevation(), {
+      0: const .literal(Color(0xFF2E7D32)),
+      1000: const .literal(Color(0xFFFFF176)),
+      2500: const .literal(Color(0xFF8D6E63)),
+      3500: const .literal(Color(0xFFFFFFFF)),
+    }),
+  ),
+);
+```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_hillshade_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/color_relief_layer_page.dart).
 
 ## Line
 
-[![Line Style Layer](../../assets/images/layers/line_layer.jpg)](../../demo/#/style-layers/line)
+[![Line Style Layer](../../assets/images/layers/line_layer.jpg)](../../demo/#/style/layers/line)
 
 A `LineStyleLayer` draws lines and the outlines of polygons, such as routes,
 roads or borders.
@@ -191,11 +214,11 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_line_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/line_layer_page.dart).
 
 ## Raster
 
-[![Raster Style Layer](../../assets/images/layers/raster_layer.jpg)](../../demo/#/style-layers/raster)
+[![Raster Style Layer](../../assets/images/layers/raster_layer.jpg)](../../demo/#/style/layers/raster)
 
 A `RasterStyleLayer` shows the image tiles of a
 [`RasterSource`](../sources/tiles.md#raster-tiles), such as satellite imagery,
@@ -215,11 +238,11 @@ await style.layers.add(RasterStyleLayer(id: 'osm', sourceId: 'osm'));
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_raster_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/raster_layer_page.dart).
 
 ## Symbol
 
-[![Symbol Style Layer](../../assets/images/layers/symbol_layer.jpg)](../../demo/#/style-layers/symbol)
+[![Symbol Style Layer](../../assets/images/layers/symbol_layer.jpg)](../../demo/#/style/layers/symbol)
 
 A `SymbolStyleLayer` draws icons and text labels. Add the icon image to the
 style first:
@@ -240,7 +263,7 @@ await style.layers.add(
 ```
 
 See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_layers_symbol_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/layers/symbol_layer_page.dart).
 
 ### Style images
 
@@ -261,7 +284,7 @@ MapLibreMap(
 ```
 
 The icon shows a frame later. See the
-[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/style_images_page.dart).
+[example app](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/style/style_images_page.dart).
 
 ## Background
 

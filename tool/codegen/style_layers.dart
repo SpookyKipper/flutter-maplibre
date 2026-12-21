@@ -17,6 +17,23 @@ const _mlnRsRepo = 'maplibre/mln-rs';
 
 const _docsUrl = 'https://maplibre.org/maplibre-style-spec';
 
+/// The screenshots of the example app that the docs of a layer type show,
+/// pinned to the commit that adds them so that the links never break.
+const _screenshots = {
+  'circle': 'circle_layer.jpg',
+  'fill': 'fill_layer.jpg',
+  'fill-extrusion': 'fill_extrusion_layer.jpg',
+  'heatmap': 'heatmap_layer.jpg',
+  'hillshade': 'hillshade_layer.jpg',
+  'color-relief': 'color_relief_layer.jpg',
+  'line': 'line_layer.jpg',
+  'raster': 'raster_layer.jpg',
+  'symbol': 'symbol_layer.jpg',
+};
+const _screenshotBase =
+    'https://raw.githubusercontent.com/maplibre/flutter-maplibre/'
+    '274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers';
+
 const _lightDoc =
     'The light of a map style, which shades the sides of '
     '[FillExtrusionStyleLayer] features.\n\n'
@@ -314,8 +331,13 @@ $_enumCode
             as Map<String, Object?>;
     final typeSpec = layerTypes[type]! as Map<String, Object?>;
 
+    out.writeln(_docComment(typeSpec['doc']! as String));
+    if (_screenshots[type] case final screenshot?) {
+      out
+        ..writeln('///')
+        ..writeln('/// ![A $type layer]($_screenshotBase/$screenshot)');
+    }
     out
-      ..writeln(_docComment(typeSpec['doc']! as String))
       ..writeln('///')
       ..writeln('/// $_docsUrl/layers/#$type')
       ..writeln('///')

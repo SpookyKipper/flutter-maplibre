@@ -47,14 +47,14 @@ setup steps, see [Platform setup](platforms.md).
 
 ## Platform support
 
-| Platform | Implementation    | Renderer        | Rendering backend                      | Minimum version         |
-|----------|-------------------|-----------------|----------------------------------------|-------------------------|
-| Web      | `maplibre_native` | mln-rs          | WebGL 2                                | Browsers with WebGL 2   |
-| Android  | `maplibre_native` | mln-rs          | OpenGL ES 3.0                          | Android 7.0 (API 24)    |
-| iOS      | `maplibre_native` | mln-rs          | Metal                                  | iOS 15                  |
-| macOS    | `maplibre_native` | mln-rs          | Metal                                  | macOS 14.3              |
-| Windows  | `maplibre_native` | mln-rs          | Vulkan, shared with Flutter via D3D11  | Vulkan 1.1 driver       |
-| Linux    | `maplibre_native` | mln-rs          | Vulkan, shared with Flutter via OpenGL | Vulkan 1.1 driver       |
+| Platform | Rendering backend                      | Minimum version         |
+|----------|----------------------------------------|-------------------------|
+| Web      | WebGL 2                                | Browsers with WebGL 2   |
+| Android  | OpenGL ES 3.0                          | Android 7.0 (API 24)    |
+| iOS      | Metal                                  | iOS 15                  |
+| macOS    | Metal                                  | macOS 14.3              |
+| Windows  | Vulkan, shared with Flutter via D3D11  | Vulkan 1.1 driver       |
+| Linux    | Vulkan, shared with Flutter via OpenGL | Vulkan 1.1 driver       |
 
 ## Development version
 

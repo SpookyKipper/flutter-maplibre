@@ -1,6 +1,6 @@
 {
-    "name": "maplibre_example",
-    "short_name": "maplibre_example",
+    "name": "MapLibre for Flutter",
+    "short_name": "MapLibre",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#285DAA",

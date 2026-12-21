@@ -19,4 +19,4 @@ Ask for the location permission first, for example with
 [User Location chapter](https://maplibre.org/flutter-maplibre/docs/user-location/)
 of the documentation covers permissions, platform setup and tracking, and the
 example app
-has a [complete page](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/user_location_page.dart).
+has a [complete page](https://github.com/maplibre/flutter-maplibre/blob/main/examples/lib/example/location/user_location_page.dart).

@@ -109,6 +109,8 @@ final class BackgroundStyleLayer extends StyleLayer {
 
 /// A filled circle.
 ///
+/// ![A circle layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/circle_layer.jpg)
+///
 /// https://maplibre.org/maplibre-style-spec/layers/#circle
 ///
 /// {@category Style}
@@ -366,6 +368,8 @@ final class CircleStyleLayer extends StyleLayerWithSource {
 /// Client-side elevation coloring based on DEM data. The implementation
 /// supports Mapbox Terrain RGB, Mapzen Terrarium tiles and custom encodings.
 ///
+/// ![A color-relief layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/color_relief_layer.jpg)
+///
 /// https://maplibre.org/maplibre-style-spec/layers/#color-relief
 ///
 /// {@category Style}
@@ -444,6 +448,8 @@ final class ColorReliefStyleLayer extends StyleLayerWithSource {
 }
 
 /// A filled polygon with an optional stroked border.
+///
+/// ![A fill layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/fill_layer.jpg)
 ///
 /// https://maplibre.org/maplibre-style-spec/layers/#fill
 ///
@@ -688,6 +694,8 @@ final class FillStyleLayer extends StyleLayerWithSource {
 }
 
 /// An extruded (3D) polygon.
+///
+/// ![A fill-extrusion layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/fill_extrusion_layer.jpg)
 ///
 /// https://maplibre.org/maplibre-style-spec/layers/#fill-extrusion
 ///
@@ -1171,6 +1179,8 @@ final class FillExtrusionStyleLayer extends StyleLayerWithSource {
 
 /// A heatmap.
 ///
+/// ![A heatmap layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/heatmap_layer.jpg)
+///
 /// https://maplibre.org/maplibre-style-spec/layers/#heatmap
 ///
 /// {@category Style}
@@ -1316,6 +1326,8 @@ final class HeatmapStyleLayer extends StyleLayerWithSource {
 
 /// Client-side hillshading visualization based on DEM data. The implementation
 /// supports Mapbox Terrain RGB, Mapzen Terrarium tiles and custom encodings.
+///
+/// ![A hillshade layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/hillshade_layer.jpg)
 ///
 /// https://maplibre.org/maplibre-style-spec/layers/#hillshade
 ///
@@ -1531,6 +1543,8 @@ final class HillshadeStyleLayer extends StyleLayerWithSource {
 }
 
 /// A stroked line.
+///
+/// ![A line layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/line_layer.jpg)
 ///
 /// https://maplibre.org/maplibre-style-spec/layers/#line
 ///
@@ -1905,6 +1919,8 @@ final class LineStyleLayer extends StyleLayerWithSource {
 
 /// Raster map textures such as satellite imagery.
 ///
+/// ![A raster layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/raster_layer.jpg)
+///
 /// https://maplibre.org/maplibre-style-spec/layers/#raster
 ///
 /// {@category Style}
@@ -2131,6 +2147,8 @@ final class RasterStyleLayer extends StyleLayerWithSource {
 }
 
 /// An icon or a text label.
+///
+/// ![A symbol layer](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/layers/symbol_layer.jpg)
 ///
 /// https://maplibre.org/maplibre-style-spec/layers/#symbol
 ///

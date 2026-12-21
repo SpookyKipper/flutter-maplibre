@@ -5,6 +5,8 @@ import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
 
 /// A [LineString] layer.
 ///
+/// ![A cable car line as a polyline](https://raw.githubusercontent.com/maplibre/flutter-maplibre/274fde0af6bff1328b2119a50a0b113375774df8/website/assets/images/annotations/annotations-polyline.jpg)
+///
 /// {@category Layers}
 @immutable
 class PolylineLayer extends Layer<Feature<LineString>> {

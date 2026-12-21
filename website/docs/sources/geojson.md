@@ -16,6 +16,8 @@ to attach data like points, lines or polygons, from a GeoJSON file with
 [LineStyleLayer](../style-layers/index.md#line) or
 [SymbolStyleLayer](../style-layers/index.md#symbol).
 
+<iframe class="ml-demo" src="../../../demo/#/sources/geojson?embedded=true" title="The GeoJSON source example of the demo" loading="lazy" allow="fullscreen"></iframe>
+
 `GeoJsonData` takes geobase objects, or GeoJSON that you already have as text
 or as decoded JSON. Both skip building geobase objects in Dart, which matters
 for large data.

@@ -13,7 +13,7 @@ Every annotation layer reports taps and the mouse on its features:
   the layer onto another.
 - `onLeave`: the mouse or stylus left the feature that `onEnter` reported.
 
-<a href="../../../demo/#/layers/hover">Try it in the demo.</a>
+<iframe class="ml-demo" src="../../../demo/#/annotations/interaction?embedded=true" title="The click, hover and drag example of the demo" loading="lazy" allow="fullscreen"></iframe>
 
 ## Hover effect
 
