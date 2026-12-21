@@ -27,7 +27,8 @@ to add three things.
   leaves `0.0.0` cannot be used by the app at all.
 
 `write_pin.py` here does the last two, and prints the release and commit
-commands.
+commands. `fork/` holds the four files the fork's branch carries, ready to
+copy: see `fork/COPYING.md`.
 
 ## Steps
 
