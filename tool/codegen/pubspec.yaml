@@ -12,5 +12,5 @@ environment:
 
 dev_dependencies:
   ffigen: ^23.0.0
-  jni: ^1.1.0
-  jnigen: ^1.0.1
+  jni: ^1.2.0
+  jnigen: ^1.1.1

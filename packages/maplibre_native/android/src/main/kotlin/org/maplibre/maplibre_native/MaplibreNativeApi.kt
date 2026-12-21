@@ -21,11 +21,15 @@ import io.flutter.view.TextureRegistry
  * releases only its own textures.
  */
 object MaplibreNativeApi {
-    /** The texture registry of an engine, and the textures created there. */
+    /**
+     * The texture registry of an engine, the textures created there, and the
+     * listener that hears about their Surfaces.
+     */
     private class Engine(
         val textures: TextureRegistry,
     ) {
         val producers = mutableMapOf<Long, TextureRegistry.SurfaceProducer>()
+        var listener: SurfaceListener? = null
     }
 
     private var context: Context? = null
@@ -44,6 +48,7 @@ object MaplibreNativeApi {
         val engine = engines.remove(engineId) ?: return
         for (producer in engine.producers.values) release(producer)
         engine.producers.clear()
+        engine.listener = null
     }
 
     private fun engine(engineId: Long): Engine = checkNotNull(engines[engineId]) { "maplibre_native is not attached to engine $engineId." }
@@ -58,18 +63,33 @@ object MaplibreNativeApi {
     fun applicationContext(): Context = checkNotNull(context) { "maplibre_native is not attached to an engine." }
 
     /**
+     * Sets the listener that hears when the Surface of a texture of the
+     * engine [engineId] goes and comes back, replacing the previous one, for
+     * example of an isolate that a hot restart replaced. The engine keeps it
+     * until it detaches.
+     */
+    @JvmStatic
+    fun setSurfaceListener(
+        engineId: Long,
+        listener: SurfaceListener,
+    ) {
+        engine(engineId).listener = listener
+    }
+
+    /**
      * Creates a SurfaceProducer texture of [width] x [height] pixels in the
-     * registry of the engine [engineId] and returns its texture id.
-     * [listener] hears when its Surface goes and comes back.
+     * registry of the engine [engineId] and returns its texture id. The
+     * engine's [SurfaceListener], which [setSurfaceListener] sets first,
+     * hears when its Surface goes and comes back.
      */
     @JvmStatic
     fun createSurfaceTexture(
         engineId: Long,
         width: Int,
         height: Int,
-        listener: SurfaceListener,
     ): Long {
         val engine = engine(engineId)
+        checkNotNull(engine.listener) { "Call setSurfaceListener before createSurfaceTexture." }
         val producer = engine.textures.createSurfaceProducer()
         producer.setSize(width, height)
         val id = producer.id()
@@ -77,11 +97,11 @@ object MaplibreNativeApi {
         producer.setCallback(
             object : TextureRegistry.SurfaceProducer.Callback {
                 override fun onSurfaceAvailable() {
-                    listener.onSurfaceAvailable()
+                    engine.listener?.onSurfaceAvailable(id)
                 }
 
                 override fun onSurfaceCleanup() {
-                    listener.onSurfaceCleanup()
+                    engine.listener?.onSurfaceCleanup(id)
                 }
             },
         )
@@ -122,9 +142,8 @@ object MaplibreNativeApi {
     }
 
     /**
-     * Releases [producer] and lets go of its callback first. A callback left
-     * on the producer keeps the proxy alive for as long as Flutter keeps the
-     * producer, and with it the Dart listener.
+     * Releases [producer] and lets go of its callback first, so that Flutter
+     * calls nothing on a released texture.
      */
     private fun release(producer: TextureRegistry.SurfaceProducer) {
         producer.setCallback(null)

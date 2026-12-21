@@ -19,7 +19,7 @@ dependencies:
   flutter: { sdk: flutter }
   flutter_web_plugins: { sdk: flutter }
   geobase: ^1.5.0
-  jni: ^1.1.0
+  jni: ^1.2.0
   maplibre_native_ffi: 0.202612.5
   maplibre_platform_interface: ^0.4.1
   path_provider: ^2.1.5

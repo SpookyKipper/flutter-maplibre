@@ -59,8 +59,8 @@
   only its own functions of that header; the bindings look a symbol up on
   first call, so Dart calls only those of its platform. On Android a Kotlin
   `MaplibreNativeApi` object holds each engine's texture registry, and
-  SurfaceProducer callbacks reach Dart through a `SurfaceListener` that Dart
-  implements as async listeners.
+  SurfaceProducer callbacks reach Dart through one `SurfaceListener` per
+  engine that Dart implements as async listeners.
 - **Plugin state is per engine, and every plugin call passes
   `PlatformDispatcher.instance.engineId`.** An app can run more than one
   engine in a process, such as one of a background service, and every engine

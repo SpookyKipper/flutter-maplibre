@@ -30,7 +30,7 @@ GpuDeviceHandle androidGpuDevice() {
 final class _SurfaceTarget extends FrameTarget {
   _SurfaceTarget(LogicalExtent extent) {
     final (width, height) = physicalSize(extent);
-    _texture = AndroidPlugin.createSurfaceTexture(
+    textureId = AndroidPlugin.createSurfaceTexture(
       width,
       height,
       onSurfaceAvailable: _onSurfaceAvailable,
@@ -38,7 +38,8 @@ final class _SurfaceTarget extends FrameTarget {
     );
   }
 
-  late final SurfaceTexture _texture;
+  @override
+  late final int textureId;
 
   /// The map while the target is attached to it, or null once it detached.
   MapHandle? _map;
@@ -46,9 +47,6 @@ final class _SurfaceTarget extends FrameTarget {
   /// Whether the Surface accepts frames: false from [_onSurfaceCleanup] until
   /// [_onSurfaceAvailable].
   var _surfaceAvailable = true;
-
-  @override
-  int get textureId => _texture.textureId;
 
   @override
   bool get acceptsFrames => _surfaceAvailable;
@@ -143,6 +141,6 @@ final class _SurfaceTarget extends FrameTarget {
   /// The map detached, so nothing presents to the surface anymore.
   @override
   void dispose() {
-    AndroidPlugin.disposeTexture(_texture);
+    AndroidPlugin.disposeTexture(textureId);
   }
 }
