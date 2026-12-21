@@ -408,12 +408,13 @@ void runTests() {
             zoom: 4,
           ),
         ),
+        timeout: networkTimeout,
       );
       final features = await map.waitForFeatures(
         map.center,
         (features) => features.isNotEmpty,
         layerIds: ['countries-fill'],
-        timeout: const Duration(seconds: 30),
+        timeout: networkTimeout,
       );
       expect(
         features.map((f) => (f.sourceId, f.sourceLayer)),

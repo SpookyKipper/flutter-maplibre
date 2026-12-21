@@ -82,6 +82,7 @@ void runTests() {
       final map = await pumpMap(
         tester,
         options: const MapOptions(initCamera: CameraUpdate.position()),
+        timeout: networkTimeout,
       );
       expect(
         map.style.layers.map((layer) => layer.id).toList(),

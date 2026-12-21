@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:maplibre_native/src/logging.dart';
 import 'package:maplibre_native_ffi/maplibre_native_ffi.dart';
+import 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
+    show MapLogCategory;
 
 /// Ring depth of a zero-copy texture: one slot Flutter shows, one MapLibre
 /// renders into, and one spare.
@@ -14,6 +17,15 @@ const _cpuComplete = GpuSync();
 /// How often a target that holds frames checks whether Flutter let go of the
 /// frames that it replaced, while there are any.
 const _recycleInterval = Duration(milliseconds: 4);
+
+/// How long [FrameTarget.detach] waits for the map to leave
+/// [RenderState.detaching] after the detach completed. It usually takes a
+/// few milliseconds; longer means the detach hangs.
+const _detachSettleTimeout = Duration(seconds: 2);
+
+/// How often [FrameTarget.detach] checks whether the map left
+/// [RenderState.detaching], short as an attach waits for it.
+const _detachSettlePoll = Duration(milliseconds: 1);
 
 /// The logical size of [extent], without its scale factor, which belongs to
 /// the map.
@@ -103,8 +115,32 @@ abstract base class FrameTarget {
 
   /// Detaches the target from [map]. A core-worker target detaches off the
   /// UI thread, and the returned future completes once no library thread
-  /// touches the target's graphics objects anymore.
-  Future<void> detach(MapHandle map) => map.detachTarget();
+  /// touches the target's graphics objects anymore, and the map can take a
+  /// new target.
+  ///
+  /// A detach can complete, or fail as the target already left, while the
+  /// map still reports [RenderState.detaching], and an attach then fails as
+  /// the map still has a target, so this waits for that state to end, and logs a
+  /// detach that doesn't end; see
+  /// `.agents/decisions/ffi-gaps.md`.
+  Future<void> detach(MapHandle map) async {
+    try {
+      await map.detachTarget();
+    } finally {
+      final settling = Stopwatch()..start();
+      while (map.getRenderSnapshot().state == RenderState.detaching) {
+        if (settling.elapsed >= _detachSettleTimeout) {
+          logError(
+            MapLogCategory.setup,
+            'the map still detaches its target after '
+            '${_detachSettleTimeout.inSeconds} s',
+          );
+          break;
+        }
+        await Future<void>.delayed(_detachSettlePoll);
+      }
+    }
+  }
 
   /// Releases the texture once the map and runtime are closed.
   void dispose();

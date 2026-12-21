@@ -13,7 +13,11 @@
   events are asynchronous and screen locations follow the frame on screen,
   so the `TestMap` helpers pump until an event, a camera, a shown frame or a
   feature query matches, with a timeout, instead of fixed delays. Styles are
-  inline JSON or assets; only tests named "(network)" load remote styles.
+  inline JSON or assets; only tests named "(network)" load remote styles,
+  and wait longer for them (`networkTimeout`). The first map of an app
+  launch waits up to a minute in each step (created, style loaded, first
+  frame), as it also starts the runtime and the GPU device, which on the
+  CI simulator sometimes takes longer than the default 15 seconds.
 - **CI runs the integration tests on every platform, rendering in software**
   (SwiftShader in the Android emulator, lavapipe on Linux and Windows, the
   macOS VMs' paravirtualized Metal), and uploads their coverage per
