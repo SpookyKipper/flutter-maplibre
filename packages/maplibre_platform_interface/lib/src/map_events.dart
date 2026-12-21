@@ -34,18 +34,44 @@ enum CameraChangeReason {
   map,
 }
 
+/// A part of the camera that a gesture changes, see
+/// [MapEventCameraMove.movements].
+///
+/// {@category Events}
+enum CameraMovement {
+  /// The map moves with the pointer, as a drag moves it.
+  pan,
+
+  /// The zoom level changes.
+  zoom,
+
+  /// The bearing changes.
+  rotate,
+
+  /// The pitch changes.
+  pitch,
+}
+
 /// The camera starts to move, see [MapLibreMap.onCameraMoveStart].
 ///
 /// {@category Events}
 final class MapEventCameraMoveStart extends MapEvent {
   /// Creates a [MapEventCameraMoveStart].
-  const MapEventCameraMoveStart({required this.reason});
+  const MapEventCameraMoveStart({
+    required this.reason,
+    this.movements = const {},
+  });
 
   /// Why the camera moves.
   final CameraChangeReason reason;
 
+  /// What the user's gesture changes first, see
+  /// [MapEventCameraMove.movements].
+  final Set<CameraMovement> movements;
+
   @override
-  String toString() => 'MapEventCameraMoveStart(reason: $reason)';
+  String toString() =>
+      'MapEventCameraMoveStart(reason: $reason, movements: $movements)';
 }
 
 /// The camera moved, see [MapLibreMap.onCameraMove].
@@ -53,7 +79,11 @@ final class MapEventCameraMoveStart extends MapEvent {
 /// {@category Events}
 final class MapEventCameraMove extends MapEvent {
   /// Creates a [MapEventCameraMove].
-  const MapEventCameraMove({required this.camera, required this.reason});
+  const MapEventCameraMove({
+    required this.camera,
+    required this.reason,
+    this.movements = const {},
+  });
 
   /// The new camera.
   final CameraPosition camera;
@@ -61,8 +91,20 @@ final class MapEventCameraMove extends MapEvent {
   /// Why the camera moves.
   final CameraChangeReason reason;
 
+  /// What the user's gesture, and the glide after it, changed of the camera
+  /// since the move started, for example to stop following the user's
+  /// heading only once the user rotates the map. A zoom, rotation or tilt
+  /// about a point other than the center also moves the center, but adds
+  /// only its own movement. A movement that a limit holds, such as zooming
+  /// in at the maximum zoom, still counts.
+  ///
+  /// Empty unless [reason] is [CameraChangeReason.gesture].
+  final Set<CameraMovement> movements;
+
   @override
-  String toString() => 'MapEventCameraMove(camera: $camera, reason: $reason)';
+  String toString() =>
+      'MapEventCameraMove(camera: $camera, reason: $reason, '
+      'movements: $movements)';
 }
 
 /// The camera stopped moving, see [MapLibreMap.onCameraMoveEnd].
@@ -70,7 +112,11 @@ final class MapEventCameraMove extends MapEvent {
 /// {@category Events}
 final class MapEventCameraMoveEnd extends MapEvent {
   /// Creates a [MapEventCameraMoveEnd].
-  const MapEventCameraMoveEnd({required this.camera, required this.reason});
+  const MapEventCameraMoveEnd({
+    required this.camera,
+    required this.reason,
+    this.movements = const {},
+  });
 
   /// The camera that the move ended at.
   final CameraPosition camera;
@@ -78,9 +124,14 @@ final class MapEventCameraMoveEnd extends MapEvent {
   /// Why the camera moved.
   final CameraChangeReason reason;
 
+  /// What the user's gesture changed during the move, see
+  /// [MapEventCameraMove.movements].
+  final Set<CameraMovement> movements;
+
   @override
   String toString() =>
-      'MapEventCameraMoveEnd(camera: $camera, reason: $reason)';
+      'MapEventCameraMoveEnd(camera: $camera, reason: $reason, '
+      'movements: $movements)';
 }
 
 // User input

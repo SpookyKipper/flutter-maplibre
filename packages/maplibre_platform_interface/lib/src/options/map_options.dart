@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
+import 'package:maplibre_platform_interface/src/cubic.dart';
 import 'package:maplibre_platform_interface/src/style/expressions/expression_json.dart';
 import 'package:maplibre_platform_interface/src/widget/inherited_model.dart';
 
@@ -35,6 +36,8 @@ class MapOptions {
     this.northOrientation = NorthOrientation.up,
     this.globePanMode = GlobePanMode.turntable,
     this.cameraProjection = const CameraProjection.perspective(),
+    this.boundsAnimation,
+    this.styleTransitionCurve = const Cubic(0.65, 0, 0.35, 1),
     this.momentum = const CameraMomentum(),
     this.elasticity = const CameraElasticity(),
     this.detents = const CameraDetents(),
@@ -160,6 +163,28 @@ class MapOptions {
   /// the screen ([CameraProjection.oblique]). Defaults to
   /// [CameraProjection.perspective].
   final CameraProjection cameraProjection;
+
+  /// How the camera moves back inside [maxBounds], the zoom range
+  /// ([minZoom], [maxZoom]) or the pitch limits ([minPitch], [maxPitch]) when
+  /// they get tighter, for example when a new [maxBounds] leaves out the
+  /// camera's center. Null, the default, moves it at once.
+  ///
+  /// ```dart
+  /// MapOptions(
+  ///   maxBounds: city,
+  ///   boundsAnimation: CameraAnimationEase(
+  ///     duration: Duration(milliseconds: 500),
+  ///   ),
+  /// )
+  /// ```
+  final CameraAnimationEase? boundsAnimation;
+
+  /// The progress over time of the style's transitions, such as a layer
+  /// fading to a new color or opacity. The style's `transition` and the
+  /// [StyleTransition] of each property set their duration and delay.
+  ///
+  /// Defaults to `Cubic(0.65, 0, 0.35, 1)`, which eases in and out.
+  final Cubic styleTransitionCurve;
 
   /// How the camera glides on after a drag, pinch or turn is released, per
   /// axis. Defaults to the glide of mln-rs on every axis;
@@ -313,6 +338,8 @@ class MapOptions {
           northOrientation == other.northOrientation &&
           globePanMode == other.globePanMode &&
           cameraProjection == other.cameraProjection &&
+          boundsAnimation == other.boundsAnimation &&
+          styleTransitionCurve.equals(other.styleTransitionCurve) &&
           momentum == other.momentum &&
           elasticity == other.elasticity &&
           detents == other.detents &&
@@ -346,6 +373,8 @@ class MapOptions {
     northOrientation,
     globePanMode,
     cameraProjection,
+    boundsAnimation,
+    styleTransitionCurve.valueHash,
     momentum,
     elasticity,
     detents,

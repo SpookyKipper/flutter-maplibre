@@ -105,6 +105,21 @@ void main() {
       );
     });
 
+    test('curves compare by their control points', () {
+      // Cubic compares by identity, so these curves are not const.
+      Cubic curve(double b) => Cubic(0.25, b, 0.25, 1);
+      _expectValue(
+        CameraAnimation.ease(curve: curve(0.1)),
+        CameraAnimation.ease(curve: curve(0.1)),
+        [CameraAnimation.ease(curve: curve(0.2))],
+      );
+      _expectValue(
+        CameraAnimation.fly(curve: curve(0.1)),
+        CameraAnimation.fly(curve: curve(0.1)),
+        [CameraAnimation.fly(curve: curve(0.2))],
+      );
+    });
+
     test('a flight is a value of its duration, speed, peak and curve', () {
       CameraAnimation fly({
         Duration? duration,

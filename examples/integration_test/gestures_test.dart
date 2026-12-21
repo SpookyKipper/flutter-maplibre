@@ -75,6 +75,12 @@ void runTests() {
         since: since,
       );
       expect(start.reason, CameraChangeReason.gesture);
+      final end = await map.waitForEvent<MapEventCameraMoveEnd>(since: since);
+      expect(end.movements, {CameraMovement.pan});
+      expect(
+        map.events.skip(since).whereType<MapEventCameraMove>().last.movements,
+        {CameraMovement.pan},
+      );
     });
 
     testWidgets('a drag during a camera animation reports a gesture start', (
@@ -270,6 +276,11 @@ void runTests() {
       );
       final end = await map.waitForEvent<MapEventCameraMoveEnd>(since: since);
       expect(end.camera.zoom, greaterThanOrEqualTo(flung.zoom));
+      expect(
+        end.movements,
+        containsAll([CameraMovement.zoom, CameraMovement.rotate]),
+      );
+      expect(end.movements, isNot(contains(CameraMovement.pitch)));
       // The pinch and its fling are one move, which ends where the camera
       // stays.
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -443,6 +454,39 @@ void runTests() {
       expect(after.zoom, closeTo(before.zoom + levels, 0.05));
     });
 
+    testWidgets('a scroll step during an animation starts its own move', (
+      tester,
+    ) async {
+      final map = await pumpMap(tester, options: _options());
+      final since = map.events.length;
+      final animation = map.controller.animateCamera(
+        const CameraUpdate.position(center: Geographic(lon: 20, lat: 50)),
+        animation: const CameraAnimation.ease(duration: Duration(seconds: 5)),
+      );
+      final appStart = await map.waitForEvent<MapEventCameraMoveStart>(
+        since: since,
+      );
+      expect(appStart.reason, CameraChangeReason.programmatic);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(map.toGlobal(map.center)));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -450)));
+      expect(await animation, CameraAnimationResult.cancelled);
+      final appEnd = await map.waitForEvent<MapEventCameraMoveEnd>(
+        since: since,
+      );
+      expect(appEnd.reason, CameraChangeReason.programmatic);
+      expect(appEnd.movements, isNot(contains(CameraMovement.zoom)));
+      final afterAppEnd = map.events.indexOf(appEnd) + 1;
+      final stepStart = await map.waitForEvent<MapEventCameraMoveStart>(
+        since: afterAppEnd,
+      );
+      expect(stepStart.reason, CameraChangeReason.gesture);
+      final stepEnd = await map.waitForEvent<MapEventCameraMoveEnd>(
+        since: afterAppEnd,
+      );
+      expect(stepEnd.movements, contains(CameraMovement.zoom));
+    });
+
     testWidgets('double tap zooms in and is reported', (tester) async {
       final map = await pumpMap(tester, options: _options());
       final before = map.controller.getCamera();
@@ -507,6 +551,9 @@ void runTests() {
         (camera) => (_turned(before, camera) - 25).abs() < 2,
       );
       expect(after.pitch, closeTo(before.pitch, 0.01));
+      final move = map.events.whereType<MapEventCameraMove>().last;
+      expect(move.reason, CameraChangeReason.gesture);
+      expect(move.movements, {CameraMovement.rotate});
     });
 
     testWidgets('a slow turn that ends close to north snaps to north', (

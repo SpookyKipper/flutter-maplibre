@@ -172,6 +172,14 @@ style.transition = const StyleTransition(duration: Duration(seconds: 1));
 
 A newly loaded style has its own.
 
+`MapOptions.styleTransitionCurve` sets how every transition progresses over
+its duration, for every style the map loads. It defaults to
+`Cubic(0.65, 0, 0.35, 1)`, which eases in and out:
+
+```dart
+MapOptions(styleTransitionCurve: Curves.easeOut)
+```
+
 ## Label placement transitions
 
 Labels fade in and out as their collisions with other labels change, over

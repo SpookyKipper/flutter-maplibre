@@ -47,8 +47,8 @@ same on every platform.
 | `onPointerMove`       | A mouse or stylus moved over the map without a pressed button. Touches don't hover.               |
 | `onPointerLeave`      | A mouse or stylus left the map.                                                                   |
 | `onCameraMoveStart`   | The camera starts to move. `reason` says whether a gesture, the app or the map moved it.          |
-| `onCameraMove`        | The camera moved. Holds the new `CameraPosition` and the `reason`.                                     |
-| `onCameraMoveEnd`     | The camera stopped moving. Holds the `CameraPosition` it ended at and the `reason`.                    |
+| `onCameraMove`        | The camera moved. Holds the new `CameraPosition`, the `reason` and, for gestures, the `movements`. |
+| `onCameraMoveEnd`     | The camera stopped moving. Holds the `CameraPosition` it ended at, the `reason` and the `movements`. |
 | `onIdle`              | The map finished rendering and no animation runs.                                                 |
 | `onError`             | The style, a source, glyphs or a sprite failed to load, or rendering failed.                      |
 | `onStyleImageMissing` | A layer uses an image that the style doesn't have, and `resolveStyleImage` didn't add it.       |
@@ -66,6 +66,17 @@ same on every platform.
 
 The click and drag events extend `MapEventUserInput`, which holds the
 `point` on the map and the `screenPoint` in logical pixels.
+
+The camera events of a gesture tell in `movements` what the user changed
+since the move started: `CameraMovement.pan`, `zoom`, `rotate` and `pitch`.
+For example, to stop following the user's heading only once they rotate the
+map, not when they zoom:
+
+```dart
+onCameraMove: (event) {
+  if (event.movements.contains(CameraMovement.rotate)) stopHeadingTracking();
+},
+```
 
 ## Double taps
 

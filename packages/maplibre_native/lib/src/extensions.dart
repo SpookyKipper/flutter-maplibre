@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/services.dart' show AssetBundle;
-import 'package:flutter/widgets.dart' show Alignment, EdgeInsets;
+import 'package:flutter/widgets.dart' show Alignment, Cubic, EdgeInsets;
 import 'package:geobase/geobase.dart' show GeometryBuilder, WGS84;
 import 'package:maplibre_native/src/font_asset.dart';
 import 'package:maplibre_native/src/mln.dart' as mln;
@@ -678,26 +678,54 @@ extension on Geographic {
 extension CameraAnimationExt on CameraAnimation {
   /// This animation in the C API.
   mln.AnimationOptions toMln() {
-    final easing = mln.UnitBezier(
-      x1: curve.a,
-      y1: curve.b,
-      x2: curve.c,
-      y2: curve.d,
-    );
+    final easing = curve.toMln();
     return switch (this) {
       CameraAnimationEase(:final duration) => mln.AnimationOptions(
         durationMs: duration.inMicroseconds / 1000,
         easing: easing,
       ),
-      CameraAnimationFly(:final duration, :final speed, :final peakZoom) =>
+      CameraAnimationFly(
+        :final duration,
+        :final speed,
+        :final peakZoom,
+        :final maxDuration,
+      ) =>
         mln.AnimationOptions(
           durationMs: duration == null ? null : duration.inMicroseconds / 1000,
           velocity: duration == null ? speed : null,
           minZoom: peakZoom,
+          maxDurationMs: maxDuration == null
+              ? null
+              : maxDuration.inMicroseconds / 1000,
           easing: easing,
         ),
     };
   }
+}
+
+/// Extension methods for a [MapOptions.boundsAnimation].
+extension BoundsAnimationExt on CameraAnimationEase? {
+  /// This animation as the `boundsAnimation` of the C API's map options,
+  /// which a duration of 0 turns off.
+  mln.AnimationOptions toMlnBoundsAnimation() =>
+      this?.toMln() ?? const mln.AnimationOptions(durationMs: 0);
+}
+
+/// Extension methods for the [Cubic] class.
+extension CubicExt on Cubic {
+  /// This curve as a unit bezier of the C API.
+  mln.UnitBezier toMln() => mln.UnitBezier(x1: a, y1: b, x2: c, y2: d);
+}
+
+/// Extension methods for the [mln.CameraChangePartFlag] class.
+extension MlnCameraChangePartFlagExt on mln.CameraChangePartFlag {
+  /// The parts of these flags as [CameraMovement]s.
+  Set<CameraMovement> toCameraMovements() => {
+    if (contains(mln.CameraChangePartFlag.pan)) CameraMovement.pan,
+    if (contains(mln.CameraChangePartFlag.zoom)) CameraMovement.zoom,
+    if (contains(mln.CameraChangePartFlag.bearing)) CameraMovement.rotate,
+    if (contains(mln.CameraChangePartFlag.pitch)) CameraMovement.pitch,
+  };
 }
 
 /// Extension methods for the [OfflineRegionDefinition] class.

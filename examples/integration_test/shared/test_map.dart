@@ -41,6 +41,7 @@ MapOptions offlineOptions({
   CameraProjection cameraProjection = const CameraProjection.perspective(),
   CameraMomentum momentum = const CameraMomentum(),
   NorthOrientation northOrientation = NorthOrientation.up,
+  CameraAnimationEase? boundsAnimation,
 }) => MapOptions(
   style: MapStyle.json(offlineStyle),
   minZoom: minZoom,
@@ -55,6 +56,7 @@ MapOptions offlineOptions({
   cameraProjection: cameraProjection,
   momentum: momentum,
   northOrientation: northOrientation,
+  boundsAnimation: boundsAnimation,
   initCamera: CameraUpdate.position(
     center: center,
     zoom: zoom,

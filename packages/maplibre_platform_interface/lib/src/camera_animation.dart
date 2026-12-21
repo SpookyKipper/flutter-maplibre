@@ -1,6 +1,7 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:maplibre_platform_interface/maplibre_platform_interface.dart';
+import 'package:maplibre_platform_interface/src/cubic.dart';
 
 /// How [MapController.animateCamera] moves the camera to its target.
 ///
@@ -17,11 +18,13 @@ sealed class CameraAnimation {
   /// Zooms out, moves and zooms in again, like a flight. Suits targets that
   /// are far away.
   ///
-  /// Without a [duration], the duration follows from [speed].
+  /// Without a [duration], the duration follows from [speed]. A flight
+  /// that would take longer than [maxDuration] jumps instead.
   const factory CameraAnimation.fly({
     Duration? duration,
     double speed,
     double? peakZoom,
+    Duration? maxDuration,
     Cubic curve,
   }) = CameraAnimationFly;
 
@@ -47,10 +50,10 @@ final class CameraAnimationEase extends CameraAnimation {
       identical(this, other) ||
       other is CameraAnimationEase &&
           duration == other.duration &&
-          curve == other.curve;
+          curve.equals(other.curve);
 
   @override
-  int get hashCode => Object.hash(duration, curve);
+  int get hashCode => Object.hash(duration, curve.valueHash);
 
   @override
   String toString() =>
@@ -66,6 +69,7 @@ final class CameraAnimationFly extends CameraAnimation {
     this.duration,
     this.speed = 1.2,
     this.peakZoom,
+    this.maxDuration,
     super.curve = Curves.ease,
   }) : assert(speed > 0, 'speed must be positive');
 
@@ -79,6 +83,12 @@ final class CameraAnimationFly extends CameraAnimation {
   /// one that keeps the start and the target in view.
   final double? peakZoom;
 
+  /// The longest the flight may take, for a flight whose duration follows
+  /// from [speed]. A longer flight, such as one across the world, moves the
+  /// camera at once instead. Without it, flights of any length fly. With a
+  /// longer [duration], the flight always jumps.
+  final Duration? maxDuration;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -86,15 +96,17 @@ final class CameraAnimationFly extends CameraAnimation {
           duration == other.duration &&
           speed == other.speed &&
           peakZoom == other.peakZoom &&
-          curve == other.curve;
+          maxDuration == other.maxDuration &&
+          curve.equals(other.curve);
 
   @override
-  int get hashCode => Object.hash(duration, speed, peakZoom, curve);
+  int get hashCode =>
+      Object.hash(duration, speed, peakZoom, maxDuration, curve.valueHash);
 
   @override
   String toString() =>
       'CameraAnimation.fly(duration: $duration, speed: $speed, '
-      'peakZoom: $peakZoom, curve: $curve)';
+      'peakZoom: $peakZoom, maxDuration: $maxDuration, curve: $curve)';
 }
 
 /// How a [MapController.animateCamera] call ended.

@@ -44,6 +44,8 @@ MapLibreMap(
 | `northOrientation`      | Where north points at a bearing of 0, such as `.right` on a display mounted on its side. Gestures and the bearing turn with it. |
 | `globePanMode`          | How gestures turn a globe, see [below](#globe-panning-and-oblique-views).       |
 | `cameraProjection`      | How heights draw, see [below](#globe-panning-and-oblique-views).                |
+| `boundsAnimation`       | How the camera moves inside tighter limits, see [Camera limits](#camera-limits). |
+| `styleTransitionCurve`  | The curve of the style's transitions, see [Default transition](styles.md#default-transition). |
 | `movements`             | What the user may change, see [Gestures](#gestures).                            |
 | `gestures`              | Which gestures move the map, see [Gestures](#gestures).                         |
 | `tiles`                 | Which tiles the map loads and keeps, see [Tiles and memory](#tiles-and-memory). |
@@ -77,6 +79,17 @@ MapOptions(
   maxPitch: .curve(lowZoom: 10, highZoom: 18, lowPitch: 30, highPitch: 75),
   // Always north up.
   bearingLimit: .locked(),
+)
+```
+
+When the limits get tighter, such as a new `maxBounds` that leaves out the
+center, the camera jumps inside them. `MapOptions.boundsAnimation` eases it
+there instead:
+
+```dart
+MapOptions(
+  maxBounds: city,
+  boundsAnimation: CameraAnimationEase(duration: Duration(milliseconds: 500)),
 )
 ```
 
@@ -209,7 +222,15 @@ MapOptions(
 `CameraAnimation.ease` interpolates the camera over a `duration` along a
 `curve`. `CameraAnimation.fly` zooms out and in again like a flight, which
 suits far targets; without a `duration`, it takes as long as its `speed`
-needs.
+needs. A flight that would take longer than its `maxDuration`, such as one
+across the world, jumps instead:
+
+```dart
+controller.animateCamera(
+  .position(center: result.location, zoom: 14),
+  animation: const .fly(maxDuration: Duration(seconds: 3)),
+);
+```
 
 `animateCamera` completes when the animation ends, with
 `CameraAnimationResult.completed`, or with `CameraAnimationResult.cancelled`

@@ -44,6 +44,7 @@ export 'package:maplibre_platform_interface/maplibre_platform_interface.dart'
         CameraDetents,
         CameraElasticity,
         CameraMomentum,
+        CameraMovement,
         CameraNotches,
         CameraPosition,
         CameraProjection,

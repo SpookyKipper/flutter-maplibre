@@ -84,6 +84,41 @@ void main() {
     return map.getSnapshot();
   }
 
+  test('a flight sends its maximum duration', () {
+    final options = const CameraAnimation.fly(
+      maxDuration: Duration(milliseconds: 1500),
+      curve: Curves.easeIn,
+    ).toMln();
+    expect(options.maxDurationMs, 1500);
+    expect(options.velocity, 1.2);
+    expect(options.easing, Curves.easeIn.toMln());
+    expect(const CameraAnimation.fly().toMln().maxDurationMs, isNull);
+  });
+
+  test('no bounds animation sends a duration of 0', () {
+    expect((null as CameraAnimationEase?).toMlnBoundsAnimation().durationMs, 0);
+    expect(
+      const CameraAnimationEase(duration: Duration(milliseconds: 400))
+          .toMlnBoundsAnimation()
+          .durationMs,
+      400,
+    );
+  });
+
+  test('converts the parts of a camera change to movements', () {
+    expect(mln.CameraChangePartFlag.none.toCameraMovements(), isEmpty);
+    expect(
+      (mln.CameraChangePartFlag.pan | mln.CameraChangePartFlag.bearing)
+          .toCameraMovements(),
+      {CameraMovement.pan, CameraMovement.rotate},
+    );
+    expect(
+      (mln.CameraChangePartFlag.zoom | mln.CameraChangePartFlag.pitch)
+          .toCameraMovements(),
+      {CameraMovement.zoom, CameraMovement.pitch},
+    );
+  });
+
   test('the default camera limits are the ones of the map', () async {
     final renderer = await MapRenderer.create(
       extent: const mln.LogicalExtent(width: 200, height: 100, scaleFactor: 1),

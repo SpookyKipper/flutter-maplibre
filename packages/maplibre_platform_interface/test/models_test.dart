@@ -376,6 +376,28 @@ void main() {
       expect(const MapOptions().localIdeographs, isTrue);
     });
 
+    test('compares the style transition curve by its control points', () {
+      // Cubic compares by identity.
+      MapOptions options(double a) =>
+          MapOptions(styleTransitionCurve: Cubic(a, 0, 0.5, 1));
+      expect(options(0.2), options(0.2));
+      expect(options(0.2).hashCode, options(0.2).hashCode);
+      expect(options(0.2), isNot(options(0.3)));
+    });
+
+    test('compares the bounds animation', () {
+      const animated = MapOptions(
+        boundsAnimation: CameraAnimationEase(duration: Duration(seconds: 1)),
+      );
+      expect(
+        animated,
+        const MapOptions(
+          boundsAnimation: CameraAnimationEase(duration: Duration(seconds: 1)),
+        ),
+      );
+      expect(animated, isNot(const MapOptions()));
+    });
+
     test('compares the rendering options', () {
       const options = MapOptions(
         maxFrameRate: 30,

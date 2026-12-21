@@ -132,6 +132,67 @@ void runTests() {
       expect(camera.roll, closeTo(10, 1e-4));
     });
 
+    testWidgets('a flight longer than its maxDuration jumps', (tester) async {
+      final map = await pumpMap(tester);
+      final since = map.events.length;
+      final result = await map.pumpFuture(
+        map.controller.animateCamera(
+          const CameraUpdate.position(
+            center: Geographic(lon: 150, lat: 20),
+            zoom: 6,
+          ),
+          animation: const CameraAnimation.fly(
+            duration: Duration(seconds: 5),
+            maxDuration: Duration(milliseconds: 100),
+          ),
+        ),
+        reason: 'animateCamera',
+      );
+      expect(result, CameraAnimationResult.completed);
+      // No camera on the way, where a flight zooms out.
+      final moves = map.events.skip(since).whereType<MapEventCameraMove>();
+      expect(moves, isNotEmpty);
+      for (final move in moves) {
+        expect(move.camera.zoom, closeTo(6, 1e-4));
+      }
+    });
+
+    testWidgets('limits that get tighter jump without a bounds animation', (
+      tester,
+    ) async {
+      final map = await pumpMap(tester);
+      await map.setOptions(offlineOptions(minZoom: 6));
+      await map.waitForCamera((camera) => (camera.zoom - 6).abs() < 1e-4);
+      final zooms = map.events
+          .whereType<MapEventCameraMove>()
+          .map((event) => event.camera.zoom)
+          .where((zoom) => zoom > 4.01 && zoom < 5.99);
+      expect(zooms, isEmpty);
+    });
+
+    testWidgets('a bounds animation eases into limits that get tighter', (
+      tester,
+    ) async {
+      // The animation is set from the start, as an app sets it, and only
+      // the limits change.
+      const animation = CameraAnimationEase(duration: Duration(seconds: 1));
+      final map = await pumpMap(
+        tester,
+        options: offlineOptions(boundsAnimation: animation),
+      );
+      final since = map.events.length;
+      await map.setOptions(
+        offlineOptions(minZoom: 6, boundsAnimation: animation),
+      );
+      await map.waitForCamera((camera) => (camera.zoom - 6).abs() < 1e-4);
+      final zooms = map.events
+          .skip(since)
+          .whereType<MapEventCameraMove>()
+          .map((event) => event.camera.zoom)
+          .where((zoom) => zoom > 4.01 && zoom < 5.99);
+      expect(zooms, isNotEmpty);
+    }, skip: kIsWeb); // Headless Chrome prefers reduced motion.
+
     testWidgets('fitting bounds shows the bounds', (tester) async {
       final map = await pumpMap(tester, options: offlineOptions(zoom: 1));
       const bounds = GeoBox(west: 10, east: 20, south: 40, north: 50);
