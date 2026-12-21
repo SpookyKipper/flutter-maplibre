@@ -120,3 +120,10 @@
   (north = 47.0 at zoom 6, pitch 85, center 47°N) instead of the far edge
   of the map, so `visibleBoundsFor` is smaller than `getVisibleBounds`
   there. On a globe, without pitch and across the antimeridian it matches.
+- mln-rs fades symbols, and cross-fades patterns and line dash arrays, over
+  its map `fade_duration`, and reads the style's `transition` when it is
+  unset, but the C API has no option for it (0.202612.5). So a label fades
+  over `StyleController.transition`, 300 milliseconds unless the style sets
+  one, and an app can only turn the fade off and on, with
+  `StyleController.setPlacementTransitions`. A map option would let an app
+  tune it without reloading the style.
