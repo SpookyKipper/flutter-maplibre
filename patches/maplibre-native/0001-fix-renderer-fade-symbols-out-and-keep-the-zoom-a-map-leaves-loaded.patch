@@ -1,0 +1,422 @@
+From 997c63783c21beef94c4960344d137e344b36fbd Mon Sep 17 00:00:00 2001
+From: Spooky Kipper <spookykipper@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 14:04:03 +0000
+Subject: [PATCH] fix(renderer): fade symbols out, and keep the zoom a map
+ leaves loaded
+
+Two behaviors of vector tiles that a continuous map got wrong, at the
+revision maplibre_native_ffi 0.202611.0 vendors:
+
+A symbol's opacity steps by the time since the previous placement, over the
+fade duration, and placement ran at most once per fade duration
+(Placement::getUpdatePeriod). A symbol that stopped showing therefore
+stepped by its whole fade at once, and disappeared. Only newly added
+buckets shortened the wait to 30 ms, which is why symbols faded in fine and
+popped out.
+
+Placement now also runs on every frame while a tile is held for its symbols
+to fade out, or while what shows still fades toward what placement places,
+tilted views included: only newly added items keep waiting for placement
+there. A tile the view leaves stays rendered for the fade it started and
+the placement that ends it, for the fade duration, where it stayed for two
+placements, which was less than a fade.
+
+A region whose tile hadn't loaded drew the zoom the map left while its
+parent ascent found that zoom in the pyramid, but a tile the view left was
+retained only while it held for a fade: otherwise it went to the cache, or
+went at once where the cache is off, and the region showed the background
+until the tile that replaced it loaded. A departed vector tile now stays
+loaded for a while without requesting anything, so the ascent has the zoom
+the map showed a frame before.
+---
+ src/mln/renderer/render_orchestrator.cpp      | 22 ++++++++++++--
+ src/mln/renderer/render_source.hpp            |  3 +-
+ .../renderer/sources/render_image_source.hpp  |  2 +-
+ .../renderer/sources/render_tile_source.cpp   |  4 +--
+ .../renderer/sources/render_tile_source.hpp   |  2 +-
+ src/mln/renderer/tile_parameters.hpp          |  5 ++++
+ src/mln/renderer/tile_pyramid.cpp             | 29 +++++++++++++++----
+ src/mln/renderer/tile_pyramid.hpp             |  7 +++--
+ src/mln/text/placement.cpp                    |  4 +++
+ src/mln/text/placement.hpp                    |  5 ++++
+ src/mln/tile/geometry_tile.cpp                | 26 ++++++++++++-----
+ src/mln/tile/geometry_tile.hpp                | 11 ++++---
+ src/mln/tile/tile.hpp                         | 15 ++++++----
+ 13 files changed, 102 insertions(+), 33 deletions(-)
+
+diff --git a/src/mln/renderer/render_orchestrator.cpp b/src/mln/renderer/render_orchestrator.cpp
+index 7f6fe14..764dae4 100644
+--- a/src/mln/renderer/render_orchestrator.cpp
++++ b/src/mln/renderer/render_orchestrator.cpp
+@@ -1,4 +1,5 @@
+ #include <mln/renderer/render_orchestrator.hpp>
++#include <mln/util/constants.hpp>
+ 
+ #include <mln/annotation/annotation_manager.hpp>
+ #include <mln/layermanager/layer_manager.hpp>
+@@ -234,7 +235,10 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+                                   .tileLodMode = updateParameters->tileLodMode,
+                                   .dynamicTextureAtlas = dynamicTextureAtlas,
+                                   .globalState = globalState,
+-                                  .captureRenderedFeatures = updateParameters->captureRenderedFeatures};
++                                  .captureRenderedFeatures = updateParameters->captureRenderedFeatures,
++                                  .timePoint = updateParameters->timePoint,
++                                  .fadeDuration = updateParameters->transitionOptions.duration.value_or(
++                                      util::DEFAULT_TRANSITION_DURATION)};
+ 
+     glyphManager->setURL(updateParameters->glyphURL);
+     glyphManager->setFontFaces(updateParameters->fontFaces);
+@@ -543,7 +547,21 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+     if (isMapModeContinuous) {
+         MLN_TRACE_ZONE(placement);
+ 
++        bool fadingTiles = false;
++        for (const auto& entry : renderSources) {
++            fadingTiles = fadingTiles || entry.second->hasFadingTiles();
++        }
++
+         std::optional<Duration> placementUpdatePeriodOverride;
++        if ((fadingTiles || placementController.fadesInProgress(updateParameters->timePoint)) &&
++            placementController.getPlacement()->transitionsEnabled()) {
++            // A fade that hasn't run its course places on every frame, however
++            // tilted the view: the symbols step toward hidden by the time since
++            // the previous placement, so placing once a fade duration hides
++            // them at once instead of fading them out.
++            placementUpdatePeriodOverride = std::optional<Duration>(Milliseconds(30));
++        }
++
+         if (symbolBucketsAdded && !tiltedView) {
+             // If the view is not tilted, we want *the new* symbols to show up
+             // faster, however simple setting `placementChanged` to `true` would
+@@ -568,7 +586,7 @@ std::unique_ptr<RenderTree> RenderOrchestrator::createRenderTree(
+             placementController.setPlacement(std::move(placement));
+             crossTileSymbolIndex.pruneUnusedLayers(usedSymbolLayers);
+             for (const auto& entry : renderSources) {
+-                entry.second->updateFadingTiles();
++                entry.second->updateFadingTiles(updateParameters->timePoint);
+             }
+         } else {
+             placementController.setPlacementStale();
+diff --git a/src/mln/renderer/render_source.hpp b/src/mln/renderer/render_source.hpp
+index bf389ed..047907f 100644
+--- a/src/mln/renderer/render_source.hpp
++++ b/src/mln/renderer/render_source.hpp
+@@ -4,6 +4,7 @@
+ #include <mln/map/mode.hpp>
+ #include <mln/tile/tile_id.hpp>
+ #include <mln/tile/tile_observer.hpp>
++#include <mln/util/chrono.hpp>
+ #include <mln/util/mat4.hpp>
+ #include <mln/util/geo.hpp>
+ #include <mln/util/geojson.hpp>
+@@ -68,7 +69,7 @@ public:
+     virtual std::unique_ptr<RenderItem> createRenderItem() = 0;
+     // Creates the render data to be passed to the render item.
+     virtual void prepare(const SourcePrepareParameters&) = 0;
+-    virtual void updateFadingTiles() = 0;
++    virtual void updateFadingTiles(TimePoint now) = 0;
+     virtual bool hasFadingTiles() const = 0;
+     // If supported, returns a shared list of RenderTiles, sorted by tile id and
+     // excluding tiles hold for fade; returns nullptr otherwise.
+diff --git a/src/mln/renderer/sources/render_image_source.hpp b/src/mln/renderer/sources/render_image_source.hpp
+index 3367fd7..ff29a95 100644
+--- a/src/mln/renderer/sources/render_image_source.hpp
++++ b/src/mln/renderer/sources/render_image_source.hpp
+@@ -37,7 +37,7 @@ public:
+ 
+     std::unique_ptr<RenderItem> createRenderItem() override;
+     void prepare(const SourcePrepareParameters&) final;
+-    void updateFadingTiles() final {}
++    void updateFadingTiles(TimePoint) final {}
+     bool hasFadingTiles() const final { return false; }
+ 
+     void update(Immutable<style::Source::Impl>,
+diff --git a/src/mln/renderer/sources/render_tile_source.cpp b/src/mln/renderer/sources/render_tile_source.cpp
+index 9192c9d..1ecbb1e 100644
+--- a/src/mln/renderer/sources/render_tile_source.cpp
++++ b/src/mln/renderer/sources/render_tile_source.cpp
+@@ -478,8 +478,8 @@ void RenderTileSource::prepare(const SourcePrepareParameters& parameters) {
+     renderTiles = std::move(tiles);
+ }
+ 
+-void RenderTileSource::updateFadingTiles() {
+-    tilePyramid.updateFadingTiles();
++void RenderTileSource::updateFadingTiles(TimePoint now) {
++    tilePyramid.updateFadingTiles(now);
+ }
+ 
+ bool RenderTileSource::hasFadingTiles() const {
+diff --git a/src/mln/renderer/sources/render_tile_source.hpp b/src/mln/renderer/sources/render_tile_source.hpp
+index 04f1b04..30a49fc 100644
+--- a/src/mln/renderer/sources/render_tile_source.hpp
++++ b/src/mln/renderer/sources/render_tile_source.hpp
+@@ -21,7 +21,7 @@ public:
+ 
+     std::unique_ptr<RenderItem> createRenderItem() override;
+     void prepare(const SourcePrepareParameters&) override;
+-    void updateFadingTiles() override;
++    void updateFadingTiles(TimePoint now) override;
+     bool hasFadingTiles() const override;
+ 
+     RenderTiles getRenderTiles() const override;
+diff --git a/src/mln/renderer/tile_parameters.hpp b/src/mln/renderer/tile_parameters.hpp
+index ff99d2b..9ad4c28 100644
+--- a/src/mln/renderer/tile_parameters.hpp
++++ b/src/mln/renderer/tile_parameters.hpp
+@@ -2,6 +2,7 @@
+ 
+ #include <mln/map/mode.hpp>
+ #include <mln/actor/scheduler.hpp>
++#include <mln/util/chrono.hpp>
+ #include <mln/util/feature.hpp>
+ 
+ #include <memory>
+@@ -43,6 +44,10 @@ public:
+     std::shared_ptr<const GlobalStateMap> globalState = nullptr;
+     bool isUpdateSynchronous = false;
+     bool captureRenderedFeatures = false;
++    // The frame's time, and how long what shows fades while placement changes
++    // it, which the tiles the view leaves stay rendered and loaded for.
++    TimePoint timePoint = {};
++    Duration fadeDuration = Milliseconds(0);
+ };
+ 
+ } // namespace mln
+diff --git a/src/mln/renderer/tile_pyramid.cpp b/src/mln/renderer/tile_pyramid.cpp
+index a457812..7467101 100644
+--- a/src/mln/renderer/tile_pyramid.cpp
++++ b/src/mln/renderer/tile_pyramid.cpp
+@@ -25,6 +25,12 @@ using namespace style;
+ namespace {
+ TileObserver nullObserver;
+ const std::map<OverscaledTileID, std::unique_ptr<Tile>> emptyPrefetchedTiles;
++
++// How long a tile the view leaves stays loaded after it stops being ideal,
++// while a tile that replaces it may still be loading. A region whose tile
++// hasn't loaded draws the zoom the map left, which its parent ascent finds in
++// the pyramid, rather than the background.
++constexpr auto DEPARTED_TILE_HOLD = Seconds(2);
+ } // namespace
+ 
+ TilePyramid::TilePyramid(const TaggedScheduler& threadPool_)
+@@ -229,12 +235,20 @@ void TilePyramid::update(const std::vector<Immutable<style::LayerProperties>>& l
+ 
+     for (auto previouslyRenderedTile : previouslyRenderedTiles) {
+         Tile& tile = previouslyRenderedTile.second;
+-        tile.markRenderedPreviously();
++        tile.markRenderedPreviously(parameters.timePoint, parameters.fadeDuration);
+         if (tile.holdForFade()) {
+             // Since it was rendered in the last frame, we know we have it
+             // Don't mark the tile "Required" to avoid triggering a new network request
+             retainTileFn(tile, TileNecessity::Optional);
+             addRenderTile(previouslyRenderedTile.first, tile);
++        } else if (tile.kind == Tile::Kind::Geometry && tile.isRenderable() &&
++                   parameters.timePoint < tile.departedAt.value_or(parameters.timePoint) + DEPARTED_TILE_HOLD) {
++            // The zoom the view left stays loaded for a while, without
++            // requesting anything: the tiles that replace it may not have
++            // loaded yet, and the parent ascent below then draws what the map
++            // showed a frame before rather than the background, also where the
++            // cache has let go of the tile.
++            retainTileFn(tile, TileNecessity::Optional);
+         }
+     }
+ 
+@@ -436,7 +450,6 @@ void TilePyramid::dumpDebugLogs() const {
+ }
+ 
+ void TilePyramid::clearAll() {
+-    fadingTiles = false;
+     tiles.clear();
+     renderedTiles.clear();
+     cache.clear();
+@@ -447,15 +460,19 @@ void TilePyramid::addRenderTile(const UnwrappedTileID& tileID, Tile& tile) {
+     renderedTiles.emplace(tileID, tile);
+ }
+ 
+-void TilePyramid::updateFadingTiles() {
+-    fadingTiles = false;
++void TilePyramid::updateFadingTiles(TimePoint now) {
+     for (auto& entry : renderedTiles) {
+         Tile& tile = entry.second;
+         if (tile.holdForFade()) {
+-            fadingTiles = true;
+-            tile.performedFadePlacement();
++            tile.performedFadePlacement(now);
+         }
+     }
+ }
+ 
++bool TilePyramid::hasFadingTiles() const {
++    return std::any_of(renderedTiles.begin(), renderedTiles.end(), [](const auto& entry) {
++        return entry.second.get().holdForFade();
++    });
++}
++
+ } // namespace mln
+diff --git a/src/mln/renderer/tile_pyramid.hpp b/src/mln/renderer/tile_pyramid.hpp
+index 56eda6a..96f679f 100644
+--- a/src/mln/renderer/tile_pyramid.hpp
++++ b/src/mln/renderer/tile_pyramid.hpp
+@@ -70,8 +70,10 @@ public:
+     const std::map<OverscaledTileID, std::unique_ptr<Tile>>& getTiles() const { return tiles; }
+     void clearAll();
+ 
+-    void updateFadingTiles();
+-    bool hasFadingTiles() const { return fadingTiles; }
++    void updateFadingTiles(TimePoint now);
++    // Whether a tile of the source is held right now for its symbols to fade
++    // out, which placement follows frame by frame.
++    bool hasFadingTiles() const;
+ 
+ private:
+     void addRenderTile(const UnwrappedTileID& tileID, Tile& tile);
+@@ -84,7 +86,6 @@ private:
+ 
+     float prevLng = 0;
+ 
+-    bool fadingTiles = false;
+     bool cacheEnabled = true;
+ };
+ 
+diff --git a/src/mln/text/placement.cpp b/src/mln/text/placement.cpp
+index f52bb84..f578ebe 100644
+--- a/src/mln/text/placement.cpp
++++ b/src/mln/text/placement.cpp
+@@ -167,6 +167,10 @@ bool PlacementController::placementIsRecent(TimePoint now,
+     return placement->getCommitTime() + updatePeriod > now;
+ }
+ 
++bool PlacementController::fadesInProgress(TimePoint now) const {
++    return placement->transitionsEnabled() && placement->hasTransitions(now);
++}
++
+ bool PlacementController::hasTransitions(TimePoint now) const {
+     if (!placement->transitionsEnabled()) return false;
+ 
+diff --git a/src/mln/text/placement.hpp b/src/mln/text/placement.hpp
+index 48e295d..fe5cfad 100644
+--- a/src/mln/text/placement.hpp
++++ b/src/mln/text/placement.hpp
+@@ -101,6 +101,11 @@ public:
+     const Immutable<Placement>& getPlacement() const { return placement; }
+     void setPlacementStale() { stale = true; }
+     bool placementIsRecent(TimePoint now, float zoom, std::optional<Duration> periodOverride = std::nullopt) const;
++
++    // Whether what shows still fades toward what the placement places, which
++    // it places again for on the next frame: stepping the symbols once a fade
++    // duration would hide them at once instead of fading them out.
++    bool fadesInProgress(TimePoint now) const;
+     bool hasTransitions(TimePoint now) const;
+ 
+ private:
+diff --git a/src/mln/tile/geometry_tile.cpp b/src/mln/tile/geometry_tile.cpp
+index 9f22b06..46bd553 100644
+--- a/src/mln/tile/geometry_tile.cpp
++++ b/src/mln/tile/geometry_tile.cpp
+@@ -580,24 +580,34 @@ void GeometryTile::querySourceFeatures(std::vector<Feature>& result,
+     }
+ }
+ 
++namespace {
++// A tile stays for the fade its symbols run, and for the placement that ends
++// it, which runs within a frame of the fade's course.
++constexpr auto FADE_HOLD_MARGIN = Milliseconds(50);
++} // namespace
++
+ bool GeometryTile::holdForFade() const {
+-    return mode == MapMode::Continuous &&
+-           (fadeState == FadeState::NeedsFirstPlacement || fadeState == FadeState::NeedsSecondPlacement);
++    return mode == MapMode::Continuous && fadeState == FadeState::Fading;
+ }
+ 
+ void GeometryTile::markRenderedIdeal() {
+     fadeState = FadeState::Loaded;
++    fadeDeadline.reset();
++    Tile::markRenderedIdeal();
+ }
+-void GeometryTile::markRenderedPreviously() {
++void GeometryTile::markRenderedPreviously(TimePoint now, Duration fadeDuration) {
++    Tile::markRenderedPreviously(now, fadeDuration);
+     if (fadeState == FadeState::Loaded) {
+-        fadeState = FadeState::NeedsFirstPlacement;
++        fadeState = FadeState::Fading;
++        fadeDeadline = now + fadeDuration + FADE_HOLD_MARGIN;
+     }
+ }
+-void GeometryTile::performedFadePlacement() {
+-    if (fadeState == FadeState::NeedsFirstPlacement) {
+-        fadeState = FadeState::NeedsSecondPlacement;
+-    } else if (fadeState == FadeState::NeedsSecondPlacement) {
++void GeometryTile::performedFadePlacement(TimePoint now) {
++    // The symbols step toward hidden by the time the placement took, so the
++    // tile goes once the fade has run, however often placement runs.
++    if (fadeState == FadeState::Fading && now >= fadeDeadline.value_or(now)) {
+         fadeState = FadeState::CanRemove;
++        fadeDeadline.reset();
+     }
+ }
+ 
+diff --git a/src/mln/tile/geometry_tile.hpp b/src/mln/tile/geometry_tile.hpp
+index b3f3fcd..276041a 100644
+--- a/src/mln/tile/geometry_tile.hpp
++++ b/src/mln/tile/geometry_tile.hpp
+@@ -101,8 +101,8 @@ public:
+ 
+     bool holdForFade() const override;
+     void markRenderedIdeal() override;
+-    void markRenderedPreviously() override;
+-    void performedFadePlacement() override;
++    void markRenderedPreviously(TimePoint now, Duration fadeDuration) override;
++    void performedFadePlacement(TimePoint now) override;
+     std::shared_ptr<FeatureIndex> getFeatureIndex() const;
+ 
+     void setFeatureState(const LayerFeatureStates&) override;
+@@ -137,12 +137,15 @@ private:
+ 
+     enum class FadeState {
+         Loaded,
+-        NeedsFirstPlacement,
+-        NeedsSecondPlacement,
++        // The view left the tile: it stays rendered, its symbols fading out,
++        // until the fade it started has run its course.
++        Fading,
+         CanRemove
+     };
+ 
+     FadeState fadeState = FadeState::Loaded;
++    // When the fade the tile runs ends; unset while it doesn't fade.
++    std::optional<TimePoint> fadeDeadline;
+ };
+ 
+ } // namespace mln
+diff --git a/src/mln/tile/tile.hpp b/src/mln/tile/tile.hpp
+index f21ee08..eb8c01e 100644
+--- a/src/mln/tile/tile.hpp
++++ b/src/mln/tile/tile.hpp
+@@ -128,13 +128,18 @@ public:
+     // longer ideal tiles in order to allow symbols to fade out
+     virtual bool holdForFade() const { return false; }
+     // Set whenever this tile is used as an ideal tile
+-    virtual void markRenderedIdeal() {}
++    virtual void markRenderedIdeal() { departedAt.reset(); }
+     // Set when the tile is removed from the ideal render set but may still be held for fading
+-    virtual void markRenderedPreviously() {}
++    virtual void markRenderedPreviously(TimePoint now, Duration) {
++        if (!departedAt) departedAt = now;
++    }
+     // Placement operation performed while this tile is fading
+-    // We hold onto a tile for two placements: fading starts with the first
+-    // placement and will have time to finish by the second placement.
+-    virtual void performedFadePlacement() {}
++    // A tile held for its symbols to fade out stays until the fade it started
++    // has run, for the fade duration, and goes with the placement after it.
++    virtual void performedFadePlacement(TimePoint) {}
++    // When the view stopped rendering the tile as an ideal one, while it may
++    // still stand in for a tile that hasn't loaded.
++    std::optional<TimePoint> departedAt;
+ 
+     virtual void setFeatureState(const LayerFeatureStates&) {}
+ 
+-- 
+2.47.3
+
